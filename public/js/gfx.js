@@ -161,6 +161,60 @@ export function getHeart(full = true) {
   return cv;
 }
 
+// ---------- Бонусы ----------
+// 9×9 пикселей, обводка дорисовывается автоматически
+const BONUS_ART = {
+  shield: { pal: { b: '#7fd8ff', w: '#ffffff', d: '#3fa9e0' }, map: [
+    '..bbbbb..', '.bwwbbbb.', 'bwbbbbbbb', 'bwbbbbbbb', 'bbbbbbbbb', 'bbbbbbbbd', 'bbbbbbbbd', '.bbbbbdd.', '..ddddd..'] },
+  magnet: { pal: { g: '#d5dbe2', r: '#e63946', l: '#ff7a85' }, map: [
+    'ggg...ggg', 'ggg...ggg', 'rlr...rlr', 'rlr...rlr', 'rlr...rlr', 'rlrr.rrlr', '.rlllllr.', '..rrrrr..', '.........'] },
+  slow: { pal: { w: '#ffffff', k: '#2b1d14', r: '#e63946' }, map: [
+    '..wwwww..', '.wwwkwww.', 'wwwwkwwww', 'wwwwkwwww', 'wwwwkkkww', 'wwwwwwwww', 'wwwwwwwww', '.wwwwwww.', '..wwrww..'] },
+  ghost: { pal: { w: '#f4f4ff', k: '#2b1d14', s: '#c9c9e8' }, map: [
+    '..wwwww..', '.wwwwwww.', 'wwkwwwkww', 'wwkwwwkww', 'wwwwwwwww', 'wwwwwwwws', 'wwwwwwwss', 'wwwwwwwss', 'w.ws.sw.s'] },
+  small: { pal: { y: '#ffd23f', k: '#2b1d14', o: '#ff8c1a', l: '#fff6a0' }, map: [
+    '.........', '.........', '..yyyy...', '.yyyykyo.', '.yyyyyyoo', '.ylllyy..', '..yyyy...', '.........', '.........'] },
+  double: { pal: { c: '#b8860b', y: '#ffd23f', k: '#2b1d14' }, map: [
+    '..ccccc..', '.cyyyyyc.', 'cyykkkyyc', 'cyyyyykyc', 'cyyykkyyc', 'cyykyyyyc', 'cyykkkkyc', '.cyyyyyc.', '..ccccc..'] },
+};
+const bonusCache = {};
+
+export function getBonusIcon(kind) {
+  if (bonusCache[kind]) return bonusCache[kind];
+  const art = BONUS_ART[kind];
+  const cv = makeCanvas(11, 11);
+  const c = cv.getContext('2d');
+  const filled = (x, y) => art.map[y]?.[x] && art.map[y][x] !== '.';
+  c.fillStyle = PAL.outline;
+  for (let y = -1; y <= 9; y++) {
+    for (let x = -1; x <= 9; x++) {
+      if (filled(x, y)) continue;
+      if (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1)) c.fillRect(x + 1, y + 1, 1, 1);
+    }
+  }
+  art.map.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '.') return;
+    c.fillStyle = art.pal[ch];
+    c.fillRect(x + 1, y + 1, 1, 1);
+  }));
+  bonusCache[kind] = cv;
+  return cv;
+}
+
+// бонус на трассе: значок в мыльном пузыре, покачивается
+export function drawBonus(c, kind, x, y, t) {
+  const by = Math.round(y + Math.sin(t * 4 + x * 0.1) * 2);
+  x = Math.round(x);
+  c.globalAlpha = 0.35;
+  c.fillStyle = '#e8f8ff';
+  fillCircle(c, x, by, 9);
+  c.globalAlpha = 1;
+  c.fillStyle = '#ffffff';
+  c.fillRect(x - 6, by - 5, 2, 1);
+  c.fillRect(x - 7, by - 4, 1, 2);
+  c.drawImage(getBonusIcon(kind), x - 5, by - 5);
+}
+
 // ---------- Птичка ----------
 // o — обводка, b — тело, d — тень/крыло, l — светлое брюшко,
 // w — белок глаза, p — зрачок, k — клюв

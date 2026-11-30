@@ -82,7 +82,7 @@ export class Bird {
     if (this.blink > 0) this.blink -= dt;
   }
 
-  draw(c, x, y, alpha = 1) {
+  draw(c, x, y, alpha = 1, scale = 1) {
     if (this.hidden) return;
     const f = this.frames[WING_CYCLE[this.wingFrame]][this.blink > 0 || !this.alive ? 1 : 0];
     const a = Math.round(this.angle / 0.15) * 0.15; // ступенчатый поворот — по-пиксельному
@@ -90,6 +90,7 @@ export class Bird {
     if (alpha < 1) c.globalAlpha = alpha;
     c.translate(Math.round(x), Math.round(y));
     if (a) c.rotate(a);
+    if (scale !== 1) c.scale(scale, scale);
     c.drawImage(f, -(f.width >> 1), -(f.height >> 1));
     c.restore();
   }

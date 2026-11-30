@@ -1,7 +1,7 @@
 // Генератор трассы из seed. Строит препятствия и монетки по мере полёта.
 // Одинаковый seed + профиль = одинаковая трасса на всех устройствах.
 import { RNG } from './rng.js';
-import { GROUND_Y, CEIL_Y, PHYSICS, ACTIVATE_AHEAD, BIRD_X, LIVES } from './config.js';
+import { GROUND_Y, CEIL_Y, PHYSICS, ACTIVATE_AHEAD, BIRD_X, LIVES, BONUS } from './config.js';
 import { speedAtDist } from './world.js';
 import { Pipe, Bale, Swing, Bees, Cave, Fan } from './obstacles.js';
 
@@ -10,8 +10,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const MID_Y = (CEIL_Y + GROUND_Y) / 2;
 
 export class Track {
-  constructor(seed, profile) {
+  // race: true — соревнование (там нет замедления: скорость у всех общая)
+  constructor(seed, profile, { race = false } = {}) {
     this.rng = new RNG(seed);
+    this.race = race;
     this.p = profile;
     this.obstacles = [];
     this.coins = [];
@@ -61,7 +63,7 @@ export class Track {
     this.y = y;
     this.yX = x;
   }
-  // Подбираемое на трассе: kind 'coin' (монетка) или 'heart' (сердечко)
+  // Подбираемое на трассе: kind 'coin' (монетка), 'heart' (сердечко) или бонус из BONUS.weights
   coin(x, y) {
     this.coins.push({ x: Math.round(x), y: Math.round(y), taken: false, kind: 'coin' });
   }
@@ -85,6 +87,11 @@ export class Track {
     if (x >= LIVES.heartsFrom && this.rng.chance(this.p.heartChance)) {
       // сердечко посередине между препятствиями
       this.coins.push({ x: Math.round(end + space / 2), y: Math.round(this.y), taken: false, kind: 'heart' });
+    } else if (x >= BONUS.from && this.rng.chance(this.p.bonusChance)) {
+      // бонус в пузыре посередине между препятствиями
+      let kind = this.rng.weighted(Object.entries(BONUS.weights));
+      if (kind === 'slow' && this.race) kind = 'shield';
+      this.coins.push({ x: Math.round(end + space / 2), y: Math.round(this.y), taken: false, kind });
     } else if (this.rng.chance(0.45)) {
       // ряд монеток между препятствиями
       const n = this.rng.int(3, 5);

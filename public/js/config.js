@@ -36,6 +36,7 @@ export const DIFFICULTY = {
     rampDist: 14000, // через сколько px сложность максимальная
     lives: 3, // сердечек на старте и максимум
     heartChance: 0.07, // шанс сердечка на трассе после каждого препятствия
+    bonusChance: 0.1, // шанс бонуса (если не выпало сердечко)
     unlock: UNLOCK,
     weights: WEIGHTS,
   },
@@ -48,6 +49,7 @@ export const DIFFICULTY = {
     rampDist: 20000,
     lives: 5,
     heartChance: 0.1,
+    bonusChance: 0.14,
     unlock: UNLOCK,
     weights: WEIGHTS,
   },
@@ -58,6 +60,18 @@ export const LIVES = {
   invuln: 1.5, // сколько секунд после удара птичка мигает и пролетает сквозь препятствия
   coinsPerHeart: 30, // столько монеток автоматически превращаются в сердечко
   heartsFrom: 800, // с какой дистанции (px) на трассе появляются сердечки
+};
+
+// Бонусы на трассе (выпадают из seed, у всех в забеге одинаковые)
+export const BONUS = {
+  from: 600, // с какой дистанции (px) появляются
+  // сколько секунд действуют; щит — до первого удара
+  dur: { magnet: 8, slow: 5, ghost: 4, small: 8, double: 10 },
+  weights: { shield: 3, magnet: 3, slow: 2, ghost: 2, small: 2, double: 3 },
+  magnetR: 60, // радиус магнита, px
+  magnetSpeed: 220, // как быстро монетки летят к птичке
+  slowFactor: 0.6, // замедление мира (только одиночная игра)
+  afterGrace: 0.8, // сек неуязвимости, когда кончился призрак/малютка (чтобы не застрять в столбе)
 };
 
 export const SEND_RATE = 15; // сколько раз в секунду отправлять позицию

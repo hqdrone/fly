@@ -89,6 +89,13 @@ export class Sfx {
   record() {
     [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.16, { vol: 0.14, delay: i * 0.09 }));
   }
+  bonus() {
+    [523, 784, 1047, 1568].forEach((f, i) => this.tone(f, 0.1, { vol: 0.12, delay: i * 0.05, type: 'square' }));
+  }
+  pop() {
+    this.noise(0.12, 0.25);
+    this.tone(900, 0.15, { vol: 0.14, slide: 300, type: 'triangle' });
+  }
   click() {
     this.tone(660, 0.05, { vol: 0.08 });
   }

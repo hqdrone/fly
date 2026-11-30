@@ -7,16 +7,27 @@
 //   play      — полёт
 //   dead      — одиночная игра: упали, скоро покажем «Ещё раз»
 //   spectate  — соревнование: выбыл (или подключился посреди забега), смотрим остальных
-import { VIEW, BIRD_X, BIRD_R, SIM_STEP, DIFFICULTY, SEND_RATE, REMOTE_DELAY, GROUND_Y, PHYSICS, LIVES } from './config.js';
+import { VIEW, BIRD_X, BIRD_R, SIM_STEP, DIFFICULTY, SEND_RATE, REMOTE_DELAY, GROUND_Y, PHYSICS, LIVES, BONUS } from './config.js';
 import { distAt } from './world.js';
 import { Track } from './track.js';
 import { Bird } from './bird.js';
 import { createWorld } from './background.js';
 import { Particles } from './particles.js';
-import { drawText, drawCoin, getHeart, BIRD_COLORS, PAL } from './gfx.js';
+import { drawText, drawCoin, getHeart, getBonusIcon, drawBonus, fillCircle, BIRD_COLORS, PAL } from './gfx.js';
 import { randomSeed } from './rng.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// надписи при подборе бонуса
+const BONUS_TEXT = {
+  shield: ['ЩИТ!', '#7fd8ff'],
+  magnet: ['МАГНИТ!', '#ff7a85'],
+  slow: ['МЕДЛЕННО!', '#ffffff'],
+  ghost: ['ПРИЗРАК!', '#f4f4ff'],
+  small: ['МАЛЮТКА!', '#ffd23f'],
+  double: ['МОНЕТКИ ×2!', '#ffd23f'],
+};
+const TIMED = Object.keys(BONUS.dur);
 
 export class Game {
   constructor(canvas, audio, storage) {
@@ -96,6 +107,8 @@ export class Game {
     this.invuln = 0;
     this.heartProgress = 0; // монетки, накопленные на следующее сердечко
     this.sentLives = this.lives;
+    this.shield = false; // щит: следующий удар не отнимает сердечко
+    this.bonus = Object.fromEntries(TIMED.map((k) => [k, 0])); // сколько секунд осталось
   }
 
   // ---------- запуск режимов ----------
@@ -123,7 +136,7 @@ export class Game {
     this.profile = kids ? DIFFICULTY.kids : DIFFICULTY.normal;
     this.reset();
     this.isRace = true;
-    this.track = new Track(seed, this.profile);
+    this.track = new Track(seed, this.profile, { race: true });
     this.race = {
       myId,
       startLocal: performance.now() + startIn - rtt / 2,
@@ -306,7 +319,9 @@ export class Game {
   }
 
   step(dt) {
-    this.t += dt;
+    // замедление: мир (скорость и препятствия) едет медленнее, птичка — как обычно
+    const slow = !this.isRace && this.bonus.slow > 0 && this.mode === 'play';
+    this.t += slow ? dt * BONUS.slowFactor : dt;
     this.camX = distAt(this.t, this.profile.world);
     const tr = this.track;
     tr.ensure(this.camX + VIEW.W_MAX + 160);
@@ -315,6 +330,12 @@ export class Game {
     const bx = this.camX + BIRD_X;
 
     if (this.invuln > 0) this.invuln -= dt;
+    for (const k of TIMED) {
+      if (this.bonus[k] <= 0) continue;
+      this.bonus[k] -= dt;
+      // кончился призрак или малютка — чуть-чуть неуязвимости, чтобы не застрять в столбе
+      if (this.bonus[k] <= 0 && (k === 'ghost' || k === 'small')) this.invuln = Math.max(this.invuln, BONUS.afterGrace);
+    }
 
     let ay = 0;
     for (const o of tr.obstacles) if (o.force) ay += o.force(bx, b.y, this.t);
@@ -326,10 +347,11 @@ export class Game {
       if (this.invuln <= 0 && this.hurt()) return;
     }
 
-    if (this.invuln <= 0) {
+    if (this.invuln <= 0 && this.bonus.ghost <= 0) {
+      const r = this.bonus.small > 0 ? BIRD_R / 2 : BIRD_R;
       for (const o of tr.obstacles) {
         if (o.x1 < bx - 20 || o.x0 > bx + 20) continue;
-        if (o.collide(bx, b.y, BIRD_R, this.t, this.camX)) {
+        if (o.collide(bx, b.y, r, this.t, this.camX)) {
           if (this.hurt()) return;
           break;
         }
@@ -337,19 +359,32 @@ export class Game {
     }
 
     const max = this.profile.lives;
+    const magnet = this.bonus.magnet > 0;
     for (const c of tr.coins) {
       if (c.taken) continue;
-      const dx = c.x - bx, dy = c.y - b.y;
-      if (dx * dx + dy * dy >= (c.kind === 'heart' ? 144 : 100)) continue;
+      let dx = c.x - bx, dy = c.y - b.y;
+      if (magnet && c.kind === 'coin' && dx * dx + dy * dy < BONUS.magnetR * BONUS.magnetR) {
+        // магнит: монетка летит к птичке
+        const d = Math.hypot(dx, dy) || 1;
+        const s = Math.min(d, BONUS.magnetSpeed * dt);
+        c.x -= (dx / d) * s;
+        c.y -= (dy / d) * s;
+        dx = c.x - bx;
+        dy = c.y - b.y;
+      }
+      if (dx * dx + dy * dy >= (c.kind === 'coin' ? 100 : 144)) continue;
       c.taken = true;
       this.particles.sparkle(c.x, c.y);
-      if (c.kind === 'heart') {
+      if (c.kind !== 'coin' && c.kind !== 'heart') {
+        this.takeBonus(c.kind);
+      } else if (c.kind === 'heart') {
         if (this.lives < max) this.gainHeart();
         else this.heartProgress = LIVES.coinsPerHeart; // все целы — сердечко «в запасе»
         this.audio.heart();
       } else {
-        this.coins++;
-        this.heartProgress = Math.min(LIVES.coinsPerHeart, this.heartProgress + 1);
+        const n = this.bonus.double > 0 ? 2 : 1;
+        this.coins += n;
+        this.heartProgress = Math.min(LIVES.coinsPerHeart, this.heartProgress + n);
         this.audio.coin();
       }
     }
@@ -367,8 +402,25 @@ export class Game {
     }
   }
 
+  takeBonus(kind) {
+    if (kind === 'shield') this.shield = true;
+    else this.bonus[kind] = BONUS.dur[kind];
+    const [text, color] = BONUS_TEXT[kind];
+    this.bigText(text, color, 20, 1.1);
+    this.audio.bonus();
+  }
+
   // Удар: минус сердечко. Возвращает true, если сердечки кончились.
   hurt() {
+    if (this.shield) {
+      // щит лопается вместо сердечка
+      this.shield = false;
+      this.invuln = LIVES.invuln;
+      this.shake = 3;
+      this.particles.sparkle(this.camX + BIRD_X, this.bird.y);
+      this.audio.pop();
+      return false;
+    }
     this.lives--;
     if (this.lives <= 0) {
       this.die();
@@ -463,15 +515,40 @@ export class Game {
             c.fillStyle = '#ffffff';
             c.fillRect(coin.x - cx + 5, by - 2, 1, 1);
           }
-        } else {
+        } else if (coin.kind === 'coin') {
           drawCoin(c, coin.x - cx, coin.y, this.clock);
+        } else {
+          drawBonus(c, coin.kind, coin.x - cx, coin.y, this.clock);
         }
       }
     }
     this.drawRemotes(c, cx);
     const b = this.bird;
     const blink = b.alive && this.invuln > 0 && Math.floor(this.clock * 14) % 2 === 0;
-    b.draw(c, b.alive ? BIRD_X : b.deadX - cx, b.y, blink ? 0.3 : 1);
+    const ghost = b.alive && this.bonus.ghost > 0;
+    const small = b.alive && this.bonus.small > 0;
+    b.draw(c, b.alive ? BIRD_X : b.deadX - cx, b.y, blink ? 0.3 : ghost ? 0.45 : 1, small ? 0.5 : 1);
+    if (b.alive && this.shield && !b.hidden) {
+      // пузырь щита вокруг птички
+      const by = Math.round(b.y);
+      const r = small ? 6 : 10;
+      c.globalAlpha = 0.3;
+      c.fillStyle = '#7fd8ff';
+      fillCircle(c, BIRD_X, by, r);
+      // белый контур пузыря
+      c.globalAlpha = 0.85;
+      c.fillStyle = '#ffffff';
+      for (let i = -r; i <= r; i++) {
+        const k = Math.round(Math.sqrt(r * r - i * i));
+        c.fillRect(BIRD_X + i, by - k, 1, 1);
+        c.fillRect(BIRD_X + i, by + k, 1, 1);
+        c.fillRect(BIRD_X - k, by + i, 1, 1);
+        c.fillRect(BIRD_X + k, by + i, 1, 1);
+      }
+      c.globalAlpha = 1;
+      c.fillRect(BIRD_X - r + 3, by - r + 3, 2, 1);
+      c.fillRect(BIRD_X - r + 2, by - r + 4, 1, 2);
+    }
     this.particles.draw(c, cx);
     c.restore();
     this.drawHUD(c);
@@ -505,6 +582,7 @@ export class Game {
     } else {
       drawText(c, `${this.meters()} м`, W / 2, 3, 16, '#ffffff');
       this.drawLives(c);
+      this.drawBonuses(c);
     }
 
     if (this.isRace) this.drawRaceList(c);
@@ -545,6 +623,27 @@ export class Game {
     c.fillStyle = full && Math.floor(this.clock * 4) % 2 === 0 ? '#ff5a6e' : '#ffd23f';
     c.fillRect(4, 28, Math.round(bw * Math.min(1, p)), 2);
     if (full) c.drawImage(getHeart(true), bw + 7, 25);
+  }
+
+  // Действующие бонусы: значки с полоской оставшегося времени под метрами
+  drawBonuses(c) {
+    if (!this.bird.alive) return;
+    const list = [];
+    if (this.shield) list.push(['shield', 1]);
+    for (const k of TIMED) if (this.bonus[k] > 0) list.push([k, this.bonus[k] / BONUS.dur[k]]);
+    let x = Math.round(this.W / 2 - (list.length * 14 - 3) / 2);
+    for (const [k, p] of list) {
+      const left = p * (BONUS.dur[k] || 99);
+      // последние 1.5 с значок мигает: «скоро кончится»
+      if (!(left < 1.5 && Math.floor(this.clock * 8) % 2 === 0)) c.drawImage(getBonusIcon(k), x, 24);
+      if (k !== 'shield') {
+        c.fillStyle = PAL.outline;
+        c.fillRect(x, 36, 11, 3);
+        c.fillStyle = '#ffffff';
+        c.fillRect(x + 1, 37, Math.max(0, Math.round(9 * p)), 1);
+      }
+      x += 14;
+    }
   }
 
   drawRaceList(c) {
