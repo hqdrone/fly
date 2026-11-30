@@ -1,0 +1,464 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #1b1b2f;
+  position: fixed;
+  inset: 0;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  font-family: ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+  color: #2b1d14;
+}
+
+#game {
+  position: absolute;
+  display: block;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+/* ---------- экраны ---------- */
+#ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+.screen.show {
+  display: flex;
+}
+
+.screen.dim {
+  background: rgba(20, 20, 40, 0.35);
+}
+
+.panel {
+  background: #fff8e1;
+  border: 4px solid #2b1d14;
+  border-radius: 6px;
+  box-shadow: 0 6px 0 #2b1d14, inset 0 -5px 0 #f1dca5;
+  padding: clamp(8px, 3vh, 20px) clamp(12px, 3vw, 28px);
+  max-width: 96vw;
+  max-height: 96vh;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 2vh, 14px);
+  min-width: min(420px, 90vw);
+}
+
+.panel.center {
+  align-items: center;
+  text-align: center;
+}
+
+.panel.wide {
+  min-width: min(620px, 94vw);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  text-align: center;
+}
+
+h2 {
+  font-size: clamp(20px, 7vh, 36px);
+}
+
+h3 {
+  font-size: clamp(14px, 4.5vh, 22px);
+  margin-bottom: 4px;
+}
+
+.logo {
+  font-size: clamp(26px, 11vh, 60px);
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #ffd23f;
+  text-shadow: 3px 0 #2b1d14, -3px 0 #2b1d14, 0 3px #2b1d14, 0 -3px #2b1d14, 3px 3px #2b1d14, -3px 3px #2b1d14, 3px -3px #2b1d14, -3px -3px #2b1d14, 0 7px #2b1d14;
+  line-height: 1.1;
+}
+
+.menu {
+  background: rgba(255, 248, 225, 0.92);
+}
+
+.menu-grid {
+  display: flex;
+  gap: clamp(10px, 4vw, 36px);
+  align-items: center;
+  justify-content: center;
+}
+
+.who,
+.go {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 2vh, 12px);
+  align-items: center;
+}
+
+/* ---------- кнопки ---------- */
+.btn {
+  font: inherit;
+  font-weight: 900;
+  font-size: clamp(15px, 5vh, 24px);
+  color: #2b1d14;
+  background: #ffd23f;
+  border: 4px solid #2b1d14;
+  border-radius: 6px;
+  padding: 0.35em 0.9em;
+  box-shadow: 0 5px 0 #2b1d14, inset 0 -5px 0 rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  touch-action: manipulation;
+  min-width: 4.5em;
+}
+
+.btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #2b1d14, inset 0 -3px 0 rgba(0, 0, 0, 0.18);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+}
+
+.btn.big {
+  font-size: clamp(20px, 8vh, 40px);
+  min-width: 6.5em;
+  background: #6cd04a;
+}
+
+.btn.blue {
+  background: #5aa9ff;
+}
+
+.btn.small {
+  font-size: clamp(13px, 4vh, 18px);
+  background: #fff;
+}
+
+.btn-row {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  align-items: center;
+  margin-top: 4px;
+}
+
+/* ---------- имя ---------- */
+.name {
+  display: flex;
+  gap: 6px;
+}
+
+.slot {
+  font: inherit;
+  font-weight: 900;
+  font-size: clamp(24px, 10vh, 52px);
+  width: 1.4em;
+  height: 1.4em;
+  border: 4px solid #2b1d14;
+  border-radius: 6px;
+  background: #fff;
+  color: #2b1d14;
+  box-shadow: 0 4px 0 #2b1d14;
+  cursor: pointer;
+  padding: 0;
+}
+
+.slot.active {
+  background: #ffd23f;
+}
+
+.presets {
+  display: flex;
+  gap: 6px;
+}
+
+.preset {
+  font: inherit;
+  font-weight: 800;
+  font-size: clamp(12px, 3.8vh, 18px);
+  border: 3px solid #2b1d14;
+  border-radius: 5px;
+  background: #fff;
+  padding: 0.15em 0.4em;
+  cursor: pointer;
+}
+
+.preset.active {
+  background: #ffd23f;
+}
+
+.colors {
+  display: flex;
+  gap: 6px;
+}
+
+.swatch {
+  width: clamp(22px, 8vh, 40px);
+  height: clamp(22px, 8vh, 40px);
+  border: 3px solid #2b1d14;
+  border-radius: 5px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.swatch.active {
+  outline: 4px solid #fff;
+  box-shadow: 0 0 0 7px #2b1d14;
+  transform: scale(1.08);
+}
+
+.letters {
+  position: absolute;
+  left: 50%;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(11, 1fr);
+  gap: 4px;
+  background: #fff8e1;
+  border: 4px solid #2b1d14;
+  border-radius: 6px;
+  padding: 6px;
+  box-shadow: 0 6px 0 #2b1d14;
+  z-index: 5;
+}
+
+.letters[hidden] {
+  display: none;
+}
+
+.letter {
+  font: inherit;
+  font-weight: 900;
+  font-size: clamp(14px, 5.5vh, 26px);
+  width: 1.8em;
+  height: 1.6em;
+  border: 3px solid #2b1d14;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  padding: 0;
+}
+
+.letter:active {
+  background: #ffd23f;
+}
+
+/* ---------- списки игроков ---------- */
+.players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: clamp(15px, 5vh, 24px);
+  min-width: 12em;
+}
+
+.players li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.players li.me {
+  background: #ffe68a;
+}
+
+.players li.empty {
+  opacity: 0.6;
+  justify-content: center;
+}
+
+.players .m {
+  margin-left: auto;
+  font-weight: 800;
+}
+
+.players .place {
+  width: 1.6em;
+  text-align: center;
+}
+
+.dot {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  border: 3px solid #2b1d14;
+  border-radius: 3px;
+}
+
+.hint,
+.info {
+  text-align: center;
+  font-size: clamp(13px, 4.2vh, 20px);
+}
+
+.big-num {
+  font-size: clamp(36px, 18vh, 90px);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.new-record {
+  font-weight: 900;
+  font-size: clamp(18px, 7vh, 34px);
+  color: #e63946;
+  animation: pulse 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.12); }
+}
+
+.rec-cols {
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+  overflow-y: auto;
+  max-height: 58vh;
+  touch-action: pan-y;
+}
+
+.rec-cols ol {
+  font-size: clamp(13px, 4.2vh, 20px);
+}
+
+/* ---------- QR (на ноутбуке) ---------- */
+.qr-box {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  background: #fff;
+  border: 4px solid #2b1d14;
+  border-radius: 6px;
+  padding: 8px;
+  text-align: center;
+  box-shadow: 0 5px 0 #2b1d14;
+  width: 170px;
+}
+
+.qr-box[hidden] {
+  display: none;
+}
+
+@media (max-height: 520px) {
+  .qr-box {
+    display: none;
+  }
+}
+
+.qr svg {
+  width: 150px;
+  height: 150px;
+  display: block;
+  margin: 0 auto;
+  image-rendering: pixelated;
+}
+
+.qr-url {
+  font-weight: 800;
+  font-size: 13px;
+  word-break: break-all;
+  margin-top: 4px;
+}
+
+.qr-hint {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+/* ---------- звук, тост, поворот ---------- */
+#btn-sound {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  right: max(6px, env(safe-area-inset-right));
+  z-index: 10;
+  width: 40px;
+  height: 40px;
+  font-size: 20px;
+  border: 3px solid #2b1d14;
+  border-radius: 6px;
+  background: rgba(255, 248, 225, 0.8);
+  cursor: pointer;
+  padding: 0;
+  touch-action: manipulation;
+}
+
+#toast {
+  position: fixed;
+  left: 50%;
+  top: 12px;
+  transform: translate(-50%, -150%);
+  background: #2b1d14;
+  color: #fff;
+  font-weight: 800;
+  padding: 8px 16px;
+  border-radius: 6px;
+  transition: transform 0.25s;
+  z-index: 20;
+}
+
+#toast.show {
+  transform: translate(-50%, 0);
+}
+
+#rotate {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #1b1b2f;
+  color: #fff;
+  font-size: 26px;
+  font-weight: 900;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+#rotate .phone {
+  font-size: 64px;
+  animation: turn 1.6s ease-in-out infinite;
+}
+
+@keyframes turn {
+  0%, 30% { transform: rotate(0deg); }
+  60%, 100% { transform: rotate(-90deg); }
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  #rotate {
+    display: flex;
+  }
+}

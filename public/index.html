@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Полетели!">
+  <meta name="theme-color" content="#4fa8e6">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <title>Полетели!</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game" width="320" height="180"></canvas>
+
+  <div id="ui">
+    <!-- Меню -->
+    <section class="screen" id="scr-menu">
+      <div class="panel menu">
+        <h1 class="logo">ПОЛЕТЕЛИ!</h1>
+        <div class="menu-grid">
+          <div class="who">
+            <div class="name" id="name-slots"></div>
+            <div class="presets" id="presets"></div>
+            <div class="colors" id="colors"></div>
+          </div>
+          <div class="go">
+            <button class="btn big" id="btn-solo" data-primary>Один</button>
+            <button class="btn big blue" id="btn-race" hidden>Со всеми</button>
+            <button class="btn small" id="btn-records">🏆 Рекорды</button>
+            <button class="btn small" id="btn-install" hidden>📲 На рабочий стол</button>
+          </div>
+        </div>
+      </div>
+      <div class="letters" id="letters" hidden></div>
+      <div class="qr-box" id="qr-box" hidden>
+        <div class="qr" id="qr"></div>
+        <div class="qr-url" id="qr-url"></div>
+        <div class="qr-hint">Наведи камеру телефона</div>
+      </div>
+    </section>
+
+    <!-- Лобби соревнования -->
+    <section class="screen" id="scr-lobby">
+      <div class="panel">
+        <h2>Со всеми</h2>
+        <ul class="players" id="lobby-list"></ul>
+        <div class="hint" id="lobby-hint"></div>
+        <div class="btn-row">
+          <button class="btn" id="lobby-back">Назад</button>
+          <button class="btn big" id="lobby-start" data-primary>Старт!</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Одиночная: после падения -->
+    <section class="screen dim" id="scr-over">
+      <div class="panel center">
+        <div class="new-record" id="over-record" hidden>НОВЫЙ РЕКОРД!</div>
+        <div class="big-num" id="over-dist">0 м</div>
+        <div class="info" id="over-info"></div>
+        <div class="btn-row">
+          <button class="btn" id="over-menu">Меню</button>
+          <button class="btn big" id="over-again" data-primary>Ещё раз</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Соревнование: итоги -->
+    <section class="screen dim" id="scr-results">
+      <div class="panel">
+        <h2>Итоги забега</h2>
+        <ol class="players results" id="results-list"></ol>
+        <div class="btn-row">
+          <button class="btn" id="results-menu">Меню</button>
+          <button class="btn big" id="results-again" data-primary>Ещё забег</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Рекорды -->
+    <section class="screen dim" id="scr-records">
+      <div class="panel wide">
+        <h2>Рекорды семьи</h2>
+        <div class="rec-cols scroll">
+          <div><h3>Один</h3><ol class="players" id="rec-solo"></ol></div>
+          <div id="rec-race-col"><h3>Со всеми</h3><ol class="players" id="rec-race"></ol></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="records-back" data-primary>Назад</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <button id="btn-sound" aria-label="Звук">🔊</button>
+  <div id="toast"></div>
+  <div id="rotate"><div class="phone">📱</div>Поверни телефон</div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,352 @@
+// Препятствия. Каждое — класс с общим интерфейсом:
+//   x0, x1                      — границы по миру (для отсечения)
+//   collide(bx, by, r, t, camX) — столкновение с птичкой
+//   force?(bx, by, t)           — доп. ускорение по вертикали (ветер)
+//   draw(c, cx, t, W, camX)     — отрисовка (cx — целая камера)
+// Всё движение зависит только от t (время забега) или camX (функция от t),
+// поэтому у всех игроков одинаково. Генераторы — в track.js.
+import { GROUND_Y, CEIL_Y, ACTIVATE_AHEAD } from './config.js';
+import { PAL, pixelLine } from './gfx.js';
+import { hash } from './rng.js';
+
+export function circleRect(cx, cy, r, x, y, w, h) {
+  const nx = Math.max(x, Math.min(cx, x + w));
+  const ny = Math.max(y, Math.min(cy, y + h));
+  const dx = cx - nx, dy = cy - ny;
+  return dx * dx + dy * dy < r * r;
+}
+
+const smooth = (e) => e * e * (3 - 2 * e);
+
+// ---------- Рисовалки ----------
+function drawPost(c, x, w, y0, y1, capAtBottom) {
+  const h = y1 - y0;
+  if (h <= 0) return;
+  c.fillStyle = PAL.outline;
+  c.fillRect(x, y0, w, h);
+  c.fillStyle = PAL.wood;
+  c.fillRect(x + 1, y0, w - 2, h);
+  c.fillStyle = PAL.woodLight;
+  c.fillRect(x + 2, y0, 2, h);
+  c.fillStyle = PAL.woodDark;
+  c.fillRect(x + w - 4, y0, 2, h);
+  const third = Math.floor(w / 3);
+  c.fillRect(x + third + 1, y0, 1, h);
+  c.fillRect(x + 2 * third + 1, y0, 1, h);
+  // поперечные доски
+  for (let y = capAtBottom ? y1 - 18 : y0 + 12; capAtBottom ? y > y0 : y < y1; y += capAtBottom ? -22 : 22) {
+    c.fillStyle = PAL.outline;
+    c.fillRect(x + 1, y, w - 2, 1);
+    c.fillStyle = PAL.woodLight;
+    c.fillRect(x + 1, y + 1, w - 2, 2);
+    c.fillStyle = PAL.outline;
+    c.fillRect(x + 1, y + 3, w - 2, 1);
+  }
+  // шляпка у края зазора
+  const capH = 6;
+  const cy = capAtBottom ? y1 - capH : y0;
+  c.fillStyle = PAL.outline;
+  c.fillRect(x - 2, cy, w + 4, capH);
+  c.fillStyle = PAL.woodLight;
+  c.fillRect(x - 1, cy + 1, w + 2, capH - 2);
+  c.fillStyle = PAL.wood;
+  c.fillRect(x - 1, cy + capH - 3, w + 2, 2);
+  c.fillStyle = PAL.outline;
+  c.fillRect(x + 2, cy + 2, 1, 1);
+  c.fillRect(x + w - 3, cy + 2, 1, 1);
+}
+
+function drawBale(c, x, y, w, h) {
+  c.fillStyle = PAL.outline;
+  c.fillRect(x, y, w, h);
+  c.fillStyle = PAL.hay;
+  c.fillRect(x + 1, y + 1, w - 2, h - 2);
+  c.fillStyle = PAL.hayLight;
+  c.fillRect(x + 1, y + 1, w - 2, 1);
+  c.fillStyle = PAL.hayDark;
+  for (let yy = y + 4; yy < y + h - 1; yy += 4) c.fillRect(x + 1, yy, w - 2, 1);
+  c.fillStyle = PAL.twine;
+  c.fillRect(x + Math.floor(w / 3), y + 1, 1, h - 2);
+  c.fillRect(x + Math.floor((2 * w) / 3), y + 1, 1, h - 2);
+}
+
+function drawLog(c, x, y, w, h) {
+  x = Math.round(x);
+  y = Math.round(y);
+  c.fillStyle = PAL.outline;
+  c.fillRect(x, y, w, h);
+  c.fillStyle = PAL.log;
+  c.fillRect(x + 1, y + 1, w - 2, h - 2);
+  c.fillStyle = PAL.logDark;
+  c.fillRect(x + 6, y + h - 3, w - 14, 1);
+  c.fillRect(x + 12, y + 3, 8, 1);
+  c.fillStyle = PAL.logLight;
+  c.fillRect(x + 4, y + 1, w - 8, 1);
+  c.fillRect(x + 1, y + 1, 3, h - 2);
+  c.fillRect(x + w - 4, y + 1, 3, h - 2);
+  c.fillStyle = PAL.logDark;
+  c.fillRect(x + 2, y + 3, 1, h - 6);
+  c.fillRect(x + w - 3, y + 3, 1, h - 6);
+}
+
+function drawBee(c, x, y, t) {
+  const flap = Math.floor(t * 30) & 1;
+  c.fillStyle = PAL.wing;
+  if (flap) c.fillRect(x - 1, y - 5, 4, 2);
+  else c.fillRect(x, y - 4, 2, 2);
+  c.fillStyle = PAL.outline;
+  c.fillRect(x - 4, y - 2, 8, 5);
+  c.fillStyle = PAL.bee;
+  c.fillRect(x - 3, y - 1, 6, 3);
+  c.fillStyle = PAL.beeDark;
+  c.fillRect(x - 1, y - 1, 1, 3);
+  c.fillRect(x + 1, y - 1, 1, 3);
+  c.fillRect(x + 4, y, 1, 1);
+  c.fillStyle = '#ffffff';
+  c.fillRect(x - 3, y - 1, 1, 1);
+}
+
+// ---------- 1. Забор-столбы (верхний + нижний, зазор между ними) ----------
+export class Pipe {
+  constructor(x, w, top, bot) {
+    Object.assign(this, { x, w, top, bot });
+    this.x0 = x - 2;
+    this.x1 = x + w + 2;
+  }
+  collide(bx, by, r) {
+    return circleRect(bx, by, r, this.x, -200, this.w, this.top + 200) ||
+      circleRect(bx, by, r, this.x, this.bot, this.w, 400);
+  }
+  draw(c, cx) {
+    const sx = this.x - cx;
+    drawPost(c, sx, this.w, -2, Math.round(this.top), true);
+    drawPost(c, sx, this.w, Math.round(this.bot), GROUND_Y, false);
+  }
+}
+
+// ---------- 2. Сено: качается вверх-вниз (одиночный тюк или «ворота») ----------
+export class Bale {
+  constructor(o) {
+    Object.assign(this, o); // x, w, h, cy, amp, freq, phase, gate, gap
+    this.x0 = this.x;
+    this.x1 = this.x + this.w;
+  }
+  center(t) {
+    return this.cy + this.amp * Math.sin(this.freq * t + this.phase);
+  }
+  collide(bx, by, r, t) {
+    const c = this.center(t);
+    if (this.gate) {
+      return circleRect(bx, by, r, this.x, -200, this.w, c - this.gap / 2 + 200) ||
+        circleRect(bx, by, r, this.x, c + this.gap / 2, this.w, 400);
+    }
+    return circleRect(bx, by, r, this.x, c - this.h / 2, this.w, this.h);
+  }
+  draw(c, cx, t) {
+    const sx = this.x - cx;
+    const cc = Math.round(this.center(t));
+    if (!this.gate) {
+      const top = cc - (this.h >> 1);
+      c.fillStyle = PAL.rope;
+      c.fillRect(sx + (this.w >> 1), 0, 1, top);
+      drawBale(c, sx, top, this.w, this.h);
+      return;
+    }
+    const top = cc - (this.gap >> 1), bot = cc + (this.gap >> 1);
+    for (let y = top - 16; y > -16; y -= 16) drawBale(c, sx, y, this.w, 16);
+    for (let y = bot; y < GROUND_Y; y += 16) drawBale(c, sx, y, this.w, 16);
+  }
+}
+
+// ---------- 3. Качели-бревно на верёвках (+ иногда столбик снизу) ----------
+export class Swing {
+  constructor(o) {
+    Object.assign(this, o); // px, py, L, A, freq, phase, lw, lh, post
+    const ext = this.L * Math.sin(this.A) + this.lw / 2 + 2;
+    this.x0 = this.px - ext;
+    this.x1 = this.px + ext;
+    if (this.post) {
+      this.x0 = Math.min(this.x0, this.post.x);
+      this.x1 = Math.max(this.x1, this.post.x + this.post.w);
+    }
+  }
+  logPos(t) {
+    const th = this.A * Math.sin(this.freq * t + this.phase);
+    return [this.px + this.L * Math.sin(th), this.py + this.L * Math.cos(th)];
+  }
+  collide(bx, by, r, t) {
+    const [lx, ly] = this.logPos(t);
+    if (circleRect(bx, by, r, lx - this.lw / 2, ly - this.lh / 2, this.lw, this.lh)) return true;
+    const p = this.post;
+    return !!p && circleRect(bx, by, r, p.x, p.top, p.w, 400);
+  }
+  draw(c, cx, t) {
+    const [lx, ly] = this.logPos(t);
+    const x = Math.round(lx - cx), y = Math.round(ly), px = Math.round(this.px - cx);
+    c.fillStyle = PAL.rope;
+    pixelLine(c, px - 12, this.py, x - 12, y - 3);
+    pixelLine(c, px + 12, this.py, x + 12, y - 3);
+    drawLog(c, x - this.lw / 2, y - this.lh / 2, this.lw, this.lh);
+    if (this.post) drawPost(c, this.post.x - cx, this.post.w, Math.round(this.post.top), GROUND_Y, false);
+  }
+}
+
+// ---------- 4. Пчёлы: летят навстречу или пересекают путь сверху/снизу ----------
+export class Bees {
+  constructor(o) {
+    Object.assign(this, o); // bx, fx, fy, dx, ys[], wob, phase
+    this.x0 = this.bx - 600;
+    this.x1 = this.bx + 30;
+  }
+  pos(i, camX) {
+    const s = Math.max(0, camX + ACTIVATE_AHEAD - this.bx);
+    return [
+      this.bx + this.fx * s + i * this.dx,
+      this.ys[i] + this.fy * s + this.wob * Math.sin(s * 0.05 + this.phase + i * 1.3),
+    ];
+  }
+  collide(bx, by, r, t, camX) {
+    for (let i = 0; i < this.ys.length; i++) {
+      const [x, y] = this.pos(i, camX);
+      if (circleRect(bx, by, r, x - 3, y - 2, 6, 4)) return true;
+    }
+    return false;
+  }
+  draw(c, cx, t, W, camX) {
+    for (let i = 0; i < this.ys.length; i++) {
+      const [x, y] = this.pos(i, camX);
+      const sx = Math.round(x - cx), sy = Math.round(y);
+      if (sx < -10 || sx > W + 10 || sy < -10 || sy > 190) continue;
+      drawBee(c, sx, sy, t + i * 0.03);
+    }
+  }
+}
+
+// ---------- 5. Пещера: волнистые пол и потолок ----------
+export class Cave {
+  constructor(o) {
+    Object.assign(this, o); // x, len, gap, c0, a1, k1, p1, a2, k2, p2, ramp
+    this.x0 = this.x;
+    this.x1 = this.x + this.len;
+    this.lo = CEIL_Y + this.gap / 2 + 6;
+    this.hi = GROUND_Y - this.gap / 2 - 6;
+  }
+  center(wx) {
+    const u = wx - this.x;
+    const c = this.c0 +
+      this.a1 * (Math.sin(this.k1 * u + this.p1) - Math.sin(this.p1)) +
+      this.a2 * (Math.sin(this.k2 * u + this.p2) - Math.sin(this.p2));
+    return Math.min(this.hi, Math.max(this.lo, c));
+  }
+  bounds(wx) {
+    const u = wx - this.x;
+    if (u < 0 || u > this.len) return null;
+    const e = smooth(Math.min(1, Math.min(u, this.len - u) / this.ramp));
+    const c = this.center(wx);
+    const top0 = CEIL_Y - 6;
+    return [top0 + (c - this.gap / 2 - top0) * e, GROUND_Y + (c + this.gap / 2 - GROUND_Y) * e];
+  }
+  collide(bx, by, r) {
+    const rr = r * 0.8;
+    for (const dx of [-rr, 0, rr]) {
+      const b = this.bounds(bx + dx);
+      if (b && (by - rr < b[0] || by + rr > b[1])) return true;
+    }
+    return false;
+  }
+  draw(c, cx, t, W) {
+    let wx = Math.max(this.x, cx);
+    if (wx & 1) wx--;
+    const end = Math.min(this.x + this.len, cx + W + 2);
+    for (; wx < end; wx += 2) {
+      const b = this.bounds(wx + 1);
+      if (!b) continue;
+      const sx = wx - cx;
+      const top = Math.round(b[0]), bot = Math.round(b[1]);
+      const h = hash(wx);
+      if (top > 0) {
+        c.fillStyle = PAL.dirt;
+        c.fillRect(sx, 0, 2, top);
+        c.fillStyle = PAL.dirtDark;
+        c.fillRect(sx, top - 2, 2, 2);
+        if (h < 0.15 && top > 12) {
+          c.fillStyle = PAL.dirtLight;
+          c.fillRect(sx, 2 + Math.floor(h * 997) % (top - 8), 2, 2);
+        }
+        if (h > 0.8) {
+          c.fillStyle = PAL.grassDark;
+          c.fillRect(sx, top, 1, 1 + Math.floor(h * 31) % 4);
+        }
+      }
+      if (bot < GROUND_Y) {
+        c.fillStyle = PAL.dirt;
+        c.fillRect(sx, bot, 2, GROUND_Y - bot);
+        c.fillStyle = PAL.grass;
+        c.fillRect(sx, bot, 2, 2);
+        c.fillStyle = PAL.grassDark;
+        c.fillRect(sx, bot + 2, 2, 1);
+        if (h < 0.15 && GROUND_Y - bot > 12) {
+          c.fillStyle = PAL.dirtLight;
+          c.fillRect(sx, bot + 5 + Math.floor(h * 997) % (GROUND_Y - bot - 8), 2, 2);
+        }
+        if (h > 0.85) {
+          c.fillStyle = PAL.grassLight;
+          c.fillRect(sx, bot - 1, 1, 1);
+        }
+      }
+    }
+  }
+}
+
+// ---------- 6. Вентилятор: поддувает вверх (dir -1) или вниз (dir +1) ----------
+export class Fan {
+  constructor(o) {
+    Object.assign(this, o); // x, w, dir, strength, pipe {x,w,top,bot}
+    this.x0 = this.x;
+    this.x1 = this.x + this.w;
+  }
+  force(bx) {
+    return bx >= this.x && bx <= this.x + this.w ? this.dir * this.strength : 0;
+  }
+  box() {
+    return this.dir < 0 ? [this.x + 2, GROUND_Y - 12, 24, 12] : [this.x + 2, 0, 24, 12];
+  }
+  collide(bx, by, r) {
+    const b = this.box(), p = this.pipe;
+    return circleRect(bx, by, r, b[0], b[1], b[2], b[3]) ||
+      circleRect(bx, by, r, p.x, -200, p.w, p.top + 200) ||
+      circleRect(bx, by, r, p.x, p.bot, p.w, 400);
+  }
+  draw(c, cx, t) {
+    // потоки воздуха
+    const lane = GROUND_Y - CEIL_Y;
+    c.fillStyle = 'rgba(255,255,255,0.55)';
+    for (let i = 0; i < 16; i++) {
+      const lx = this.x + 3 + ((i * 37) % (this.w - 6));
+      const off = (i * 53 + t * 150) % lane;
+      const ly = this.dir < 0 ? GROUND_Y - off : CEIL_Y + off;
+      c.fillRect(Math.round(lx - cx), Math.round(ly), 1, 7);
+    }
+    const p = this.pipe;
+    drawPost(c, p.x - cx, p.w, -2, Math.round(p.top), true);
+    drawPost(c, p.x - cx, p.w, Math.round(p.bot), GROUND_Y, false);
+    // корпус
+    const [bx, by, bw, bh] = this.box();
+    const sx = bx - cx;
+    c.fillStyle = PAL.outline;
+    c.fillRect(sx, by, bw, bh);
+    c.fillStyle = PAL.metal;
+    c.fillRect(sx + 1, by + 1, bw - 2, bh - 2);
+    c.fillStyle = PAL.metalDark;
+    for (let k = sx + 3; k < sx + bw - 2; k += 3) c.fillRect(k, by + 3, 1, bh - 6);
+    c.fillStyle = PAL.metalLight;
+    c.fillRect(sx + 1, by + 1, bw - 2, 1);
+    // лопасти
+    const bl = [20, 12, 4, 12][Math.floor(t * 24) & 3];
+    const face = this.dir < 0 ? by - 2 : by + bh;
+    c.fillStyle = PAL.metalLight;
+    c.fillRect(sx + bw / 2 - bl / 2, face, bl, 2);
+    c.fillStyle = PAL.outline;
+    c.fillRect(sx + bw / 2 - 1, face, 2, 2);
+  }
+}

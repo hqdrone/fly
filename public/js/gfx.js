@@ -1,0 +1,233 @@
+// Пиксельная графика, нарисованная кодом: палитра, спрайты, пиксельный текст.
+
+export const PAL = {
+  outline: '#2b1d14',
+  wood: '#a86b32', woodLight: '#d39a55', woodDark: '#6e4320',
+  hay: '#e8c547', hayDark: '#c49a2a', hayLight: '#f7e08a', twine: '#a0522d',
+  dirt: '#7a4a24', dirtDark: '#5a3418', dirtLight: '#9c6634',
+  grass: '#6cc04a', grassDark: '#3f8f3a', grassLight: '#8ad65e',
+  coin: '#ffd23f', coinDark: '#b8860b', coinLight: '#fff6a0',
+  metal: '#9aa3ad', metalDark: '#5c6470', metalLight: '#d5dbe2',
+  log: '#8b5a2b', logLight: '#c8955a', logDark: '#5b3716', rope: '#e3d3a3',
+  bee: '#ffd23f', beeDark: '#1d1d1d', wing: '#e8f6ff',
+};
+
+export const BIRD_COLORS = ['#e63946', '#ff8c1a', '#ffd23f', '#5cc93b', '#3a86ff', '#9b5de5', '#ff70a6', '#f1f1f1'];
+
+export function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+// amt > 0 — светлее, amt < 0 — темнее
+export function shade(hex, amt) {
+  const [r, g, b] = hexToRgb(hex);
+  const f = (v) => Math.round(amt >= 0 ? v + (255 - v) * amt : v * (1 + amt));
+  return '#' + [f(r), f(g), f(b)].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+export function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+export function fillCircle(c, cx, cy, r) {
+  for (let dy = -r; dy <= r; dy++) {
+    const dx = Math.floor(Math.sqrt(r * r - dy * dy));
+    c.fillRect(cx - dx, cy + dy, dx * 2 + 1, 1);
+  }
+}
+
+export function pixelLine(c, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const n = Math.max(Math.abs(dx), Math.abs(dy)) || 1;
+  for (let i = 0; i <= n; i++) c.fillRect(Math.round(x0 + (dx * i) / n), Math.round(y0 + (dy * i) / n), 1, 1);
+}
+
+// ---------- Пиксельный текст ----------
+// Рисуем системным шрифтом и «бинаризуем» альфу: получаются чёткие пиксели
+// для любых букв (включая кириллицу), плюс обводка. Результат кешируется.
+const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+const textCache = new Map();
+
+export function pixelText(text, size, color = '#ffffff', outline = PAL.outline) {
+  const key = `${text}|${size}|${color}|${outline}`;
+  let img = textCache.get(key);
+  if (img) return img;
+  if (textCache.size > 400) textCache.clear();
+
+  const font = `900 ${size}px ${FONT}`;
+  const meas = makeCanvas(1, 1).getContext('2d');
+  meas.font = font;
+  const w = Math.ceil(meas.measureText(text).width) + 4;
+  const h = Math.ceil(size * 1.3) + 4;
+  const src = makeCanvas(w, h);
+  const sc = src.getContext('2d', { willReadFrequently: true });
+  sc.font = font;
+  sc.textBaseline = 'alphabetic';
+  sc.fillStyle = '#000';
+  sc.fillText(text, 2, Math.round(size * 0.95) + 2);
+  const sd = sc.getImageData(0, 0, w, h).data;
+  const mask = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) mask[i] = sd[i * 4 + 3] > 110 ? 1 : 0;
+
+  const ow = w + 2, oh = h + 2;
+  img = makeCanvas(ow, oh);
+  const oc = img.getContext('2d');
+  const od = oc.createImageData(ow, oh);
+  const fc = hexToRgb(color), lc = outline ? hexToRgb(outline) : null;
+  const at = (x, y) => x >= 0 && y >= 0 && x < w && y < h && mask[y * w + x] === 1;
+  for (let y = 0; y < oh; y++) {
+    for (let x = 0; x < ow; x++) {
+      const sx = x - 1, sy = y - 1;
+      let col = null;
+      if (at(sx, sy)) col = fc;
+      else if (lc && (at(sx - 1, sy) || at(sx + 1, sy) || at(sx, sy - 1) || at(sx, sy + 1) ||
+        at(sx - 1, sy - 1) || at(sx + 1, sy + 1) || at(sx + 1, sy - 1) || at(sx - 1, sy + 1))) col = lc;
+      if (col) {
+        const i = (y * ow + x) * 4;
+        od.data[i] = col[0];
+        od.data[i + 1] = col[1];
+        od.data[i + 2] = col[2];
+        od.data[i + 3] = 255;
+      }
+    }
+  }
+  oc.putImageData(od, 0, 0);
+  textCache.set(key, img);
+  return img;
+}
+
+// align: 'left' | 'center' | 'right'; y — верх текста
+export function drawText(c, text, x, y, size, color, outline = PAL.outline, align = 'center') {
+  const img = pixelText(text, size, color, outline);
+  const dx = align === 'center' ? x - img.width / 2 : align === 'right' ? x - img.width : x;
+  c.drawImage(img, Math.round(dx), Math.round(y));
+  return img;
+}
+
+// ---------- Монетка ----------
+export function drawCoin(c, x, y, t) {
+  const f = Math.floor(t * 8 + x * 0.05) & 3;
+  const w = [8, 6, 2, 6][f];
+  const sx = Math.round(x - w / 2), sy = Math.round(y - 4);
+  c.fillStyle = PAL.coinDark;
+  if (w > 2) {
+    c.fillRect(sx + 1, sy, w - 2, 8);
+    c.fillRect(sx, sy + 1, w, 6);
+    c.fillStyle = PAL.coin;
+    c.fillRect(sx + 1, sy + 1, w - 2, 6);
+    c.fillStyle = PAL.coinLight;
+    c.fillRect(sx + 1, sy + 2, 1, 3);
+    if (w === 8) {
+      c.fillStyle = PAL.coinDark;
+      c.fillRect(sx + 4, sy + 2, 1, 4);
+    }
+  } else {
+    c.fillRect(sx, sy, 2, 8);
+    c.fillStyle = PAL.coin;
+    c.fillRect(sx, sy + 1, 2, 6);
+  }
+}
+
+// ---------- Сердечко ----------
+const HEART = [
+  '.ooo.ooo.',
+  'orwrorrro',
+  'orwrrrrro',
+  'orrrrrrro',
+  '.orrrrro.',
+  '..orrro..',
+  '...oro...',
+  '....o....',
+];
+const heartCache = {};
+
+// full: true — красное, false — пустое (серое)
+export function getHeart(full = true) {
+  const key = full ? 'f' : 'e';
+  if (heartCache[key]) return heartCache[key];
+  const pal = full ? { o: PAL.outline, r: '#ff3b55', w: '#ffc2cb' } : { o: PAL.outline, r: '#6b5a5a', w: '#7d6b6b' };
+  const cv = makeCanvas(9, 8);
+  const c = cv.getContext('2d');
+  HEART.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '.') return;
+    c.fillStyle = pal[ch];
+    c.fillRect(x, y, 1, 1);
+  }));
+  heartCache[key] = cv;
+  return cv;
+}
+
+// ---------- Птичка ----------
+// o — обводка, b — тело, d — тень/крыло, l — светлое брюшко,
+// w — белок глаза, p — зрачок, k — клюв
+export const BIRD_BODY = [
+  '......ooooo.......',
+  '....oobbbbboo.....',
+  '...obbbbbbwwwo....',
+  '..obbbbbbwwwpwo...',
+  '..obbbbbbwwwppo...',
+  '.obbbbbbbbwwwoooo.',
+  '.obbbbbbbbbbokkkko',
+  'obbbbbbbbbbbbokkko',
+  'obllllbbbbbbbooo..',
+  '.olllllbbbbbbo....',
+  '..ollllllbbbo.....',
+  '...ooooooooo......',
+];
+
+// Кадры крыла: вверх, середина, вниз. Цикл взмаха: 0,1,2,1
+export const WINGS = [
+  { y: 1, rows: ['.oo....', 'oddo...', 'odddoo.', 'odddddo', '.oooooo'] },
+  { y: 5, rows: ['ooooooo', 'odddddo', '.ooooo.'] },
+  { y: 6, rows: ['.ooooo.', 'odddddo', 'oddddo.', 'oddoo..', '.oo....'] },
+];
+export const WING_CYCLE = [0, 1, 2, 1];
+
+const birdCache = new Map();
+
+export function birdPalette(color) {
+  return {
+    o: PAL.outline, b: color, d: shade(color, -0.3), l: shade(color, 0.45),
+    w: '#ffffff', p: '#111111', k: '#ff9f1c',
+  };
+}
+
+export function getBirdFrames(color) {
+  let frames = birdCache.get(color);
+  if (frames) return frames;
+  const pal = birdPalette(color);
+  frames = WINGS.map((wing) =>
+    [false, true].map((blink) => {
+      const grid = BIRD_BODY.map((r) => r.split(''));
+      if (blink) {
+        for (let y = 2; y <= 4; y++) {
+          for (let x = 0; x < grid[y].length; x++) {
+            if (grid[y][x] === 'w' || grid[y][x] === 'p') grid[y][x] = y === 3 ? 'o' : 'b';
+          }
+        }
+      }
+      wing.rows.forEach((row, j) => {
+        [...row].forEach((ch, i) => {
+          const yy = wing.y + j, xx = 2 + i;
+          if (ch !== '.' && grid[yy]) grid[yy][xx] = ch;
+        });
+      });
+      const cv = makeCanvas(22, 16);
+      const c = cv.getContext('2d');
+      grid.forEach((row, y) =>
+        row.forEach((ch, x) => {
+          if (ch === '.') return;
+          c.fillStyle = pal[ch];
+          c.fillRect(x + 2, y + 2, 1, 1);
+        })
+      );
+      return cv;
+    })
+  );
+  birdCache.set(color, frames);
+  return frames;
+}
