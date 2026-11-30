@@ -46,6 +46,7 @@ export class UI {
     click('btn-solo', 'solo');
     click('btn-race', 'race');
     click('btn-records', 'records');
+    click('btn-kids', 'kids');
     click('over-again', 'solo');
     click('over-menu', 'menu');
     click('lobby-start', 'start');
@@ -126,6 +127,12 @@ export class UI {
     document.querySelectorAll('#colors .swatch').forEach((b) => b.classList.toggle('active', Number(b.dataset.i) === this.storage.color));
   }
 
+  setKids(on) {
+    const b = $('btn-kids');
+    b.classList.toggle('on', on);
+    b.textContent = on ? '🐣 Малыш: да' : '🐣 Малыш';
+  }
+
   setSound(muted) {
     $('btn-sound').textContent = muted ? '🔇' : '🔊';
   }
@@ -171,7 +178,11 @@ export class UI {
   }
 
   // ---------- рекорды ----------
-  showRecords(data, local) {
+  showRecords(data, local, kids = false) {
+    $('records-title').textContent = kids ? 'Рекорды малышей 🐣' : 'Рекорды семьи';
+    if (data) {
+      data = { ...data, solo: (kids ? data.soloKids : data.solo) || [], race: (kids ? data.raceKids : data.race) || [] };
+    }
     const row = (e, i, extra = '') => `<li><span class="place">${MEDALS[i] || i + 1 + '.'}</span><b>${esc(e.name)}</b><span class="m">${e.score} м${extra}</span></li>`;
     if (data) {
       $('rec-solo').innerHTML = data.solo.slice(0, 10).map((e, i) => row(e, i)).join('') || '<li class="empty">Пока пусто</li>';

@@ -3,7 +3,7 @@ const KEY = 'fly.v1';
 
 export class Storage {
   constructor() {
-    this.d = { name: 'ПАП', color: 0, muted: false, best: 0, coins: 0 };
+    this.d = { name: 'ПАП', color: 0, muted: false, best: 0, bestKids: 0, kids: false, coins: 0 };
     try {
       Object.assign(this.d, JSON.parse(localStorage.getItem(KEY) || '{}'));
     } catch {
@@ -23,12 +23,16 @@ export class Storage {
   set color(v) { this.d.color = v; this.save(); }
   get muted() { return this.d.muted; }
   set muted(v) { this.d.muted = v; this.save(); }
-  get best() { return this.d.best; }
+  get kids() { return this.d.kids; }
+  set kids(v) { this.d.kids = !!v; this.save(); }
+  // рекорд детского режима хранится отдельно
+  get best() { return this.d.kids ? this.d.bestKids : this.d.best; }
   get coins() { return this.d.coins; }
 
   submitBest(meters) {
-    if (meters > this.d.best) {
-      this.d.best = meters;
+    const key = this.d.kids ? 'bestKids' : 'best';
+    if (meters > this.d[key]) {
+      this.d[key] = meters;
       this.save();
       return true;
     }
@@ -57,10 +61,10 @@ export async function fetchRecords() {
   return r.json();
 }
 
-export function submitScore(name, score) {
+export function submitScore(name, score, kids = false) {
   return fetch('api/score', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode: 'solo', name, score }),
+    body: JSON.stringify({ mode: kids ? 'soloKids' : 'solo', name, score }),
   }).catch(() => {});
 }

@@ -108,6 +108,7 @@ export class Game {
   }
 
   startSolo() {
+    this.profile = this.storage.kids ? DIFFICULTY.kids : DIFFICULTY.normal;
     this.reset();
     this.isRace = false;
     this.race = null;
@@ -117,7 +118,9 @@ export class Game {
   }
 
   // participants: [{id,name,color,alive,meters}], startIn — мс до старта (может быть < 0)
-  startRace({ seed, startIn, participants, myId, rtt = 0 }) {
+  // kids — детский профиль выбрал тот, кто нажал «Старт!» (у всех одна трасса)
+  startRace({ seed, kids = false, startIn, participants, myId, rtt = 0 }) {
+    this.profile = kids ? DIFFICULTY.kids : DIFFICULTY.normal;
     this.reset();
     this.isRace = true;
     this.track = new Track(seed, this.profile);

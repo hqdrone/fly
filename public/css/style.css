@@ -159,6 +159,10 @@ h3 {
   background: #fff;
 }
 
+.btn.small.on {
+  background: #ffd23f;
+}
+
 .btn-row {
   display: flex;
   gap: 14px;

@@ -47,8 +47,8 @@ app.get('/api/records', (_req, res) => {
 
 app.post('/api/score', (req, res) => {
   const { mode, name, score } = req.body || {};
-  if (mode !== 'solo') return res.status(400).json({ ok: false });
-  const isRecord = records.submit('solo', name, score);
+  if (mode !== 'solo' && mode !== 'soloKids') return res.status(400).json({ ok: false });
+  const isRecord = records.submit(mode, name, score);
   res.json({ ok: true, record: isRecord });
 });
 

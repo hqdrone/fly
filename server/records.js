@@ -14,7 +14,7 @@ export function cleanName(name) {
 export class Records {
   constructor(file) {
     this.file = file;
-    this.data = { solo: [], race: [], wins: {} };
+    this.data = { solo: [], race: [], soloKids: [], raceKids: [], wins: {} };
     try {
       const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
       this.data = { ...this.data, ...raw };
@@ -27,7 +27,7 @@ export class Records {
     return this.data;
   }
 
-  // mode: 'solo' | 'race'. Возвращает true, если это новый личный рекорд.
+  // mode: 'solo' | 'race' | 'soloKids' | 'raceKids' (детский режим 🐣). Возвращает true, если это новый личный рекорд.
   submit(mode, name, score) {
     const list = this.data[mode];
     const n = cleanName(name);

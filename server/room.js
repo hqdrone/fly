@@ -46,7 +46,7 @@ export class Room {
         this.send(p, { type: 'pong', c: m.c });
         break;
       case 'start':
-        if (p.joined && !this.race) this.startRace();
+        if (p.joined && !this.race) this.startRace(m.kids === true);
         break;
       case 'pos': {
         const r = this.race && this.race.part.get(p.id);
@@ -68,12 +68,14 @@ export class Room {
     return {
       type: 'race',
       seed: r.seed,
+      kids: r.kids,
       startIn: r.startAt - Date.now(),
       participants: [...r.part.values()],
     };
   }
 
-  startRace() {
+  // kids — детский профиль сложности, его выбирает тот, кто нажал «Старт!»
+  startRace(kids = false) {
     const part = new Map();
     for (const p of this.players.values()) {
       if (p.joined) part.set(p.id, { id: p.id, name: p.name, color: p.color, alive: true, meters: 0 });
@@ -81,13 +83,14 @@ export class Room {
     if (part.size === 0) return;
     this.race = {
       seed: (Math.random() * 0xffffffff) >>> 0,
+      kids,
       startAt: Date.now() + COUNTDOWN_MS,
       part,
       timer: setTimeout(() => this.finish(), MAX_RACE_MS + COUNTDOWN_MS),
     };
     this.broadcast(this.raceMessage());
     this.broadcastRoom();
-    console.log(`Забег! Участников: ${part.size}`);
+    console.log(`Забег${kids ? ' 🐣' : ''}! Участников: ${part.size}`);
   }
 
   playerDead(id, meters) {
@@ -106,7 +109,7 @@ export class Room {
     this.race = null;
     const list = [...race.part.values()].sort((a, b) => b.meters - a.meters);
     const results = list.map((r, i) => ({ id: r.id, name: r.name, color: r.color, meters: r.meters, place: i + 1 }));
-    for (const r of results) this.records.submit('race', r.name, r.meters);
+    for (const r of results) this.records.submit(race.kids ? 'raceKids' : 'race', r.name, r.meters);
     if (results.length > 1 && results[0].meters > 0) this.records.addWin(results[0].name);
     this.broadcast({ type: 'results', results });
     this.broadcastRoom();

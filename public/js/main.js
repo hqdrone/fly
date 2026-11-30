@@ -19,6 +19,7 @@ let players = [];
 let recordsBack = 'scr-menu';
 
 ui.setSound(storage.muted);
+ui.setKids(storage.kids);
 ui.show('scr-menu');
 probeServer().then((info) => {
   server = info;
@@ -68,6 +69,12 @@ window.addEventListener('appinstalled', () => {
 // ---------- кнопки интерфейса ----------
 ui.on('color', (i) => game.setColor(i));
 
+ui.on('kids', () => {
+  storage.kids = !storage.kids;
+  ui.setKids(storage.kids);
+  ui.toast(storage.kids ? 'Малыш 🐣: 5 сердечек, летим медленнее' : 'Обычная игра');
+});
+
 ui.on('solo', () => {
   audio.unlock();
   enterFullscreen();
@@ -84,7 +91,7 @@ ui.on('race', () => {
 
 ui.on('start', () => {
   audio.unlock();
-  net?.send({ type: 'start' });
+  net?.send({ type: 'start', kids: storage.kids });
 });
 
 ui.on('menu', () => {
@@ -103,7 +110,7 @@ ui.on('records', async () => {
       data = null;
     }
   }
-  ui.showRecords(data, { name: storage.name, best: storage.best });
+  ui.showRecords(data, { name: storage.name, best: storage.best }, storage.kids);
 });
 
 ui.on('back', () => ui.show(recordsBack));
@@ -120,7 +127,7 @@ game.hooks.onSoloOver = (res) => {
   storage.submitBest(res.meters);
   storage.addCoins(res.coins);
   ui.showOver(res);
-  if (server && res.meters > 0) submitScore(storage.name, res.meters);
+  if (server && res.meters > 0) submitScore(storage.name, res.meters, storage.kids);
 };
 
 game.hooks.onPos = (t, y, vy, lives) => {
@@ -146,7 +153,8 @@ function joinRoom() {
     },
     race: (m) => {
       ui.hide();
-      game.startRace({ seed: m.seed, startIn: m.startIn, participants: m.participants, myId, rtt: net.rtt });
+      if (m.kids) ui.toast('Забег для малышей 🐣');
+      game.startRace({ seed: m.seed, kids: !!m.kids, startIn: m.startIn, participants: m.participants, myId, rtt: net.rtt });
     },
     pos: (m) => game.remotePos(m),
     dead: (m) => game.remoteDead(m),
