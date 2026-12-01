@@ -180,8 +180,74 @@ function drawSnowTop(c, x, y, w) {
   c.fillRect(x + w - 2, y + 1, 1, 1);
 }
 
+// Ночной город: кирпичная башня со светящимися окнами и бетонным карнизом
+const CITY = { o: '#141626', brick: '#7a3b2e', brickL: '#9a4e3c', mortar: '#5a2a20', win: '#ffd86b', winOff: '#2a2f4a', ledge: '#8a8fa3', ledgeL: '#b4b9c9' };
+function drawTower(c, x, w, y0, y1, capAtBottom) {
+  const h = y1 - y0;
+  if (h <= 0) return;
+  c.fillStyle = CITY.o;
+  c.fillRect(x, y0, w, h);
+  c.fillStyle = CITY.brick;
+  c.fillRect(x + 1, y0, w - 2, h);
+  c.fillStyle = CITY.brickL;
+  c.fillRect(x + 1, y0, 2, h);
+  // кладка
+  c.fillStyle = CITY.mortar;
+  for (let y = y0 + 2; y < y1; y += 4) {
+    c.fillRect(x + 1, y, w - 2, 1);
+    for (let bx = x + ((y >> 2) & 1 ? 3 : 6); bx < x + w - 1; bx += 6) c.fillRect(bx, y - 3, 1, 3);
+  }
+  // окна: светятся или нет — по хэшу (у всех одинаково)
+  for (let y = y0 + 6; y < y1 - 10; y += 12) {
+    for (let wx = x + 4; wx + 4 < x + w - 2; wx += 8) {
+      c.fillStyle = CITY.o;
+      c.fillRect(wx - 1, y - 1, 6, 7);
+      c.fillStyle = hash(wx * 0.7 + y * 1.3) < 0.6 ? CITY.win : CITY.winOff;
+      c.fillRect(wx, y, 4, 5);
+    }
+  }
+  // бетонный карниз у края зазора
+  const cy = capAtBottom ? y1 - 5 : y0;
+  c.fillStyle = CITY.o;
+  c.fillRect(x - 2, cy, w + 4, 5);
+  c.fillStyle = CITY.ledge;
+  c.fillRect(x - 1, cy + 1, w + 2, 3);
+  c.fillStyle = CITY.ledgeL;
+  c.fillRect(x - 1, cy + 1, w + 2, 1);
+}
+
+// Город: неоновый ящик (вместо сена)
+function drawNeonBox(c, x, y, w, h) {
+  c.fillStyle = CITY.o;
+  c.fillRect(x, y, w, h);
+  c.fillStyle = '#2b2f5a';
+  c.fillRect(x + 1, y + 1, w - 2, h - 2);
+  c.fillStyle = '#ff5fd2';
+  c.fillRect(x + 2, y + 2, w - 4, 1);
+  c.fillRect(x + 2, y + h - 3, w - 4, 1);
+  c.fillRect(x + 2, y + 2, 1, h - 4);
+  c.fillRect(x + w - 3, y + 2, 1, h - 4);
+  c.fillStyle = '#5ff0ff';
+  c.fillRect(x + (w >> 1) - 3, y + (h >> 1) - 1, 6, 2);
+}
+
+// Город: стальная балка (вместо бревна на качелях)
+function drawGirder(c, x, y, w, h) {
+  x = Math.round(x);
+  y = Math.round(y);
+  c.fillStyle = CITY.o;
+  c.fillRect(x, y, w, h);
+  c.fillStyle = '#c94a3a';
+  c.fillRect(x + 1, y + 1, w - 2, h - 2);
+  c.fillStyle = '#e8705c';
+  c.fillRect(x + 1, y + 1, w - 2, 1);
+  c.fillStyle = CITY.o;
+  for (let i = x + 4; i < x + w - 3; i += 6) c.fillRect(i, y + 3, 2, h - 5);
+}
+
 function drawPostThemed(theme, c, x, w, y0, y1, capAtBottom) {
-  if (theme === 'winter') drawIce(c, x, w, y0, y1, capAtBottom);
+  if (theme === 'city') drawTower(c, x, w, y0, y1, capAtBottom);
+  else if (theme === 'winter') drawIce(c, x, w, y0, y1, capAtBottom);
   else if (theme === 'forest') drawTrunk(c, x, w, y0, y1, capAtBottom);
   else drawPost(c, x, w, y0, y1, capAtBottom);
 }
@@ -222,6 +288,7 @@ function drawIceBlock(c, x, y, w, h) {
 }
 
 function drawBale(c, x, y, w, h, theme) {
+  if (theme === 'city') return drawNeonBox(c, x, y, w, h);
   if (theme === 'winter') return drawIceBlock(c, x, y, w, h);
   if (theme === 'forest') return drawMossLog(c, x, y, w, h);
   c.fillStyle = PAL.outline;
@@ -368,7 +435,8 @@ export class Swing {
     c.fillStyle = PAL.rope;
     pixelLine(c, px - 12, this.py, x - 12, y - 3);
     pixelLine(c, px + 12, this.py, x + 12, y - 3);
-    drawLog(c, x - this.lw / 2, y - this.lh / 2, this.lw, this.lh);
+    if (this.theme === 'city') drawGirder(c, x - this.lw / 2, y - this.lh / 2, this.lw, this.lh);
+    else drawLog(c, x - this.lw / 2, y - this.lh / 2, this.lw, this.lh);
     if (this.theme === 'winter') drawSnowTop(c, Math.round(x - this.lw / 2), Math.round(y - this.lh / 2), this.lw);
     if (this.post) drawPostThemed(this.theme, c, this.post.x - cx, this.post.w, Math.round(this.post.top), GROUND_Y, false);
   }
@@ -411,6 +479,11 @@ const ICE_CAVE = {
   grass: '#ffffff', grassDark: '#d8e6f2', grassLight: '#ffffff',
 };
 
+const CITY_CAVE = {
+  dirt: '#3a3f58', dirtDark: '#262a3d', dirtLight: '#ffd86b',
+  grass: '#8a8fa3', grassDark: '#5c6178', grassLight: '#b4b9c9',
+};
+
 export class Cave {
   constructor(o) {
     Object.assign(this, o); // x, len, gap, c0, a1, k1, p1, a2, k2, p2, ramp
@@ -443,7 +516,8 @@ export class Cave {
     return false;
   }
   draw(c, cx, t, W) {
-    const P = this.theme === 'winter' ? ICE_CAVE : PAL; // зимой — ледяная пещера в снегу
+    // зимой — ледяная пещера в снегу, в городе — бетонная
+    const P = this.theme === 'winter' ? ICE_CAVE : this.theme === 'city' ? CITY_CAVE : PAL;
     let wx = Math.max(this.x, cx);
     if (wx & 1) wx--;
     const end = Math.min(this.x + this.len, cx + W + 2);

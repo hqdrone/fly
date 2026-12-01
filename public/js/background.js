@@ -516,7 +516,149 @@ class Winter extends Forest {
   }
 }
 
-export const WORLDS = { village: VillageSummer, forest: Forest, winter: Winter };
+// ---------- Ночной город: звёзды, окна светятся, фонари ----------
+class NightCity extends VillageSummer {
+  makeSky() {
+    const W = VIEW.W_MAX, H = VIEW.H;
+    const cv = makeCanvas(W, H);
+    const c = cv.getContext('2d');
+    const cols = ['#0d1030', '#121638', '#181d42', '#1f254d', '#272e58', '#303863', '#3a426e', '#454d78'];
+    const band = 20;
+    for (let y = 0; y < H; y++) {
+      const i = Math.min(cols.length - 1, Math.floor(y / band));
+      c.fillStyle = cols[i];
+      c.fillRect(0, y, W, 1);
+      if (y % band >= band - 2 && i + 1 < cols.length) {
+        c.fillStyle = cols[i + 1];
+        for (let x = y & 1; x < W; x += 2) c.fillRect(x, y, 1, 1);
+      }
+    }
+    // неподвижные звёзды
+    const r = mulberry32(71);
+    for (let k = 0; k < 70; k++) {
+      c.fillStyle = r() < 0.7 ? '#c9d0ff' : '#fff3c4';
+      c.fillRect(Math.floor(r() * W), Math.floor(r() * 100), 1, 1);
+    }
+    // месяц
+    c.fillStyle = '#f4efc8';
+    fillCircle(c, 290, 30, 11);
+    c.fillStyle = cols[1];
+    fillCircle(c, 296, 26, 10);
+    return cv;
+  }
+
+  // дом: прямоугольник с окнами; lit — доля светящихся окон
+  building(c, x, top, w, base, body, winOn, winOff, lit, r, big) {
+    c.fillStyle = body;
+    c.fillRect(x, top, w, base - top);
+    const step = big ? 5 : 3, size = big ? 2 : 1;
+    for (let y = top + 3; y < base - 3; y += step + 1) {
+      for (let wx = x + 2; wx < x + w - 2; wx += step) {
+        c.fillStyle = r() < lit ? winOn : winOff;
+        c.fillRect(wx, y, size, size + (big ? 1 : 0));
+      }
+    }
+  }
+
+  makeHills() {
+    const TW = 384, H = VIEW.H;
+    const cv = makeCanvas(TW, H);
+    const c = cv.getContext('2d');
+    const r = mulberry32(73);
+    for (let x = -10; x < TW; ) {
+      const w = 14 + Math.floor(r() * 22), top = 70 + Math.floor(r() * 50);
+      this.building(c, x, top, w, H, '#1c2140', '#e8c15a', '#242a4c', 0.25, r, false);
+      if (r() < 0.3) {
+        c.fillStyle = '#1c2140';
+        c.fillRect(x + (w >> 1), top - 8, 1, 8); // антенна
+        c.fillStyle = '#ff4a4a';
+        c.fillRect(x + (w >> 1), top - 9, 1, 1);
+      }
+      x += w + Math.floor(r() * 3);
+    }
+    return cv;
+  }
+
+  makeMid() {
+    const TW = 320, H = VIEW.H;
+    const cv = makeCanvas(TW, H);
+    const c = cv.getContext('2d');
+    const r = mulberry32(79);
+    const base = 152;
+    for (let x = 0; x < TW; ) {
+      const w = 26 + Math.floor(r() * 26), top = 96 + Math.floor(r() * 34);
+      if (r() < 0.75) {
+        c.fillStyle = '#141626';
+        c.fillRect(x - 1, top - 1, w + 2, base - top + 1);
+        this.building(c, x, top, w, base, '#2a2f55', '#ffe08a', '#363c66', 0.4, r, true);
+        c.fillStyle = '#3a4070';
+        c.fillRect(x, top, w, 1);
+      }
+      x += w + 4 + Math.floor(r() * 10);
+    }
+    // тротуар
+    c.fillStyle = '#4a4f66';
+    c.fillRect(0, base, TW, H - base);
+    c.fillStyle = '#5c6178';
+    c.fillRect(0, base, TW, 1);
+    // фонари со светом
+    for (let lx = 20; lx < TW; lx += 80) {
+      // тёплый конус света вниз до тротуара
+      c.fillStyle = '#ffcf5a';
+      for (let k = 0; k < 24; k++) {
+        c.globalAlpha = 0.16 * (1 - k / 28);
+        const half = 2 + Math.floor(k / 2);
+        c.fillRect(lx + 3 - half, base - 24 + k, half * 2 + 1, 1);
+      }
+      c.globalAlpha = 0.35;
+      fillCircle(c, lx + 3, base - 25, 3);
+      c.globalAlpha = 1;
+      c.fillStyle = '#141626';
+      c.fillRect(lx, base - 26, 2, 26);
+      c.fillRect(lx, base - 27, 6, 2);
+      c.fillStyle = '#fff3c4';
+      c.fillRect(lx + 2, base - 25, 3, 2);
+    }
+    return cv;
+  }
+
+  makeGround() {
+    const TW = 32, h = VIEW.H - GROUND_Y;
+    const cv = makeCanvas(TW, h);
+    const c = cv.getContext('2d');
+    c.fillStyle = '#2e3142';
+    c.fillRect(0, 0, TW, h);
+    c.fillStyle = '#8a8fa3';
+    c.fillRect(0, 0, TW, 2);
+    c.fillStyle = '#5c6178';
+    c.fillRect(0, 2, TW, 1);
+    c.fillStyle = '#e8c15a';
+    c.fillRect(4, 9, 12, 1); // разметка
+    c.fillStyle = '#3a3e52';
+    c.fillRect(22, 5, 2, 1);
+    c.fillRect(27, 13, 1, 1);
+    return cv;
+  }
+
+  drawBack(c, cx, W, time) {
+    c.drawImage(this.sky, 0, 0);
+    // мерцающие звёзды
+    for (let i = 0; i < 14; i++) {
+      if (Math.floor(time * 3 + i * 1.7) % 4 === 0) continue;
+      const x = (i * 97 + 13) % W, y = (i * 41 + 7) % 90;
+      c.fillStyle = '#ffffff';
+      c.fillRect(x, y, 1, 1);
+      if (i % 3 === 0) {
+        c.fillRect(x - 1, y, 3, 1);
+        c.fillRect(x, y - 1, 1, 3);
+      }
+    }
+    this.tile(c, this.hills, cx * 0.2, 0, W);
+    this.tile(c, this.mid, cx * 0.5, 0, W);
+  }
+}
+
+export const WORLDS = { village: VillageSummer, forest: Forest, winter: Winter, city: NightCity };
 
 export function createWorld(name = 'village') {
   return new (WORLDS[name] || VillageSummer)();
