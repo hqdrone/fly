@@ -1,6 +1,7 @@
 // HTML-экраны поверх канваса: меню, лобби, «Ещё раз», итоги, рекорды.
 import { BIRD_COLORS } from './gfx.js';
-import { LEVELS } from './config.js';
+import { LEVELS, SKINS } from './config.js';
+import { Bird } from './bird.js';
 
 const $ = (id) => document.getElementById(id);
 const LETTERS = 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ';
@@ -31,6 +32,7 @@ export class UI {
 
   show(id) {
     this.current = id;
+    if (id === 'scr-menu') $('btn-shop').textContent = `👒 Наряды · 🪙 ${this.storage.coins}`;
     for (const s of this.screens) s.classList.toggle('show', s.id === id);
     this.closeLetters();
   }
@@ -50,6 +52,12 @@ export class UI {
     click('btn-records', 'records');
     click('btn-kids', 'kids');
     click('btn-levels', 'levels');
+    click('btn-shop', 'shop');
+    click('shop-back', 'menu');
+    $('shop-grid').addEventListener('click', (e) => {
+      const b = e.target.closest('.item');
+      if (b) this.emit('skin', b.dataset.id);
+    });
     click('levels-back', 'menu');
     click('lvl-menu', 'levels');
     click('lvl-again', 'level-again');
@@ -175,6 +183,26 @@ export class UI {
     $('over-record').hidden = !res.newRecord;
     $('over-info').innerHTML = `Рекорд: <b>${res.best} м</b> · Монетки: <b>${res.coins}</b>`;
     this.show('scr-over');
+  }
+
+  // ---------- магазин нарядов ----------
+  showShop() {
+    const st = this.storage;
+    $('shop-coins').textContent = `🪙 ${st.coins}`;
+    const grid = $('shop-grid');
+    grid.innerHTML = SKINS.map((s) => {
+      const own = st.owns(s.id), on = st.skin === s.id;
+      const cls = on ? ' on' : !own && st.coins < s.price ? ' poor' : '';
+      const label = on ? 'Надето ✓' : own ? 'Надеть' : `🪙 ${s.price}`;
+      return `<button class="item${cls}" data-id="${s.id}"><canvas width="26" height="24"></canvas><span>${s.name}</span><span class="price">${label}</span></button>`;
+    }).join('');
+    // превью: птичка своего цвета в наряде
+    grid.querySelectorAll('.item').forEach((b) => {
+      const c = b.querySelector('canvas').getContext('2d');
+      const bird = new Bird(BIRD_COLORS[st.color], b.dataset.id);
+      bird.draw(c, 13, 14);
+    });
+    this.show('scr-shop');
   }
 
   // ---------- уровни ----------

@@ -279,6 +279,44 @@ export const WINGS = [
 ];
 export const WING_CYCLE = [0, 1, 2, 1];
 
+// ---------- Наряды ----------
+// Пиксели поверх птички. x, y — где левый верхний угол рисунка в координатах спрайта птички
+// (голова сверху на x 8…12, y 2; глаз — x 11…15, y 4…7). outline — дорисовать обводку.
+const SKIN_ART = {
+  bow: { x: 4, y: 0, outline: true, pal: { p: '#ff70a6', k: '#d63c80' }, map: ['pp.pp', 'ppkpp', 'pp.pp'] },
+  cap: { x: 7, y: -1, outline: true, pal: { r: '#e63946', l: '#ff7a85', v: '#b02a35' }, map: ['..rrr....', '.rlrrr...', 'rrrrrrvvv'] },
+  glasses: { x: 6, y: 4, outline: false, pal: { s: '#111111', k: '#111111', w: '#9fd8ff' }, map: ['sssskkkkk', '....kwkkk', '....kkkkk', '.....kkk.'] },
+  party: { x: 8, y: -4, outline: true, pal: { p: '#ff70a6', b: '#5aa9ff', w: '#ffffff' }, map: ['..w..', '..p..', '.pbp.', '.bpb.', 'pbpbp', 'bpbpb'] },
+  crown: { x: 7, y: -2, outline: true, pal: { y: '#ffd23f', d: '#e0a800', r: '#e63946' }, map: ['y..y..y', 'yy.y.yy', 'yyyyyyy', 'yrdyrdy'] },
+};
+const skinCache = {};
+
+// { img, x, y } или null — картинка наряда и где её рисовать относительно спрайта
+export function getSkin(id) {
+  if (id in skinCache) return skinCache[id];
+  const art = SKIN_ART[id];
+  if (!art) return (skinCache[id] = null);
+  const w = art.map[0].length, h = art.map.length;
+  const cv = makeCanvas(w + 2, h + 2);
+  const c = cv.getContext('2d');
+  const filled = (x, y) => art.map[y]?.[x] && art.map[y][x] !== '.';
+  if (art.outline) {
+    c.fillStyle = PAL.outline;
+    for (let y = -1; y <= h; y++) {
+      for (let x = -1; x <= w; x++) {
+        if (filled(x, y)) continue;
+        if (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1)) c.fillRect(x + 1, y + 1, 1, 1);
+      }
+    }
+  }
+  art.map.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '.') return;
+    c.fillStyle = art.pal[ch];
+    c.fillRect(x + 1, y + 1, 1, 1);
+  }));
+  return (skinCache[id] = { img: cv, x: art.x + 2 - 1, y: art.y + 2 - 1 }); // +2 — отступ спрайта, −1 — обводка
+}
+
 const birdCache = new Map();
 
 export function birdPalette(color) {

@@ -18,7 +18,7 @@ export class Room {
   }
 
   join(ws) {
-    const p = { id: this.nextId++, ws, name: '???', color: 0, joined: false, meters: 0 };
+    const p = { id: this.nextId++, ws, name: '???', color: 0, skin: 'none', joined: false, meters: 0 };
     ws.on('message', (data) => {
       let m;
       try {
@@ -37,6 +37,7 @@ export class Room {
       case 'hello': {
         p.name = cleanName(m.name) || '???';
         p.color = Math.abs(Math.floor(Number(m.color) || 0)) % COLORS;
+        p.skin = typeof m.skin === 'string' && /^[a-z]{1,12}$/.test(m.skin) ? m.skin : 'none'; // наряд
         p.joined = true;
         this.players.set(p.id, p);
         this.send(p, { type: 'welcome', id: p.id });
@@ -90,7 +91,7 @@ export class Room {
   startRace(kids = false) {
     const part = new Map();
     for (const p of this.players.values()) {
-      if (p.joined) part.set(p.id, { id: p.id, name: p.name, color: p.color, alive: true, meters: 0 });
+      if (p.joined) part.set(p.id, { id: p.id, name: p.name, color: p.color, skin: p.skin, alive: true, meters: 0 });
     }
     if (part.size === 0) return;
     this.race = {

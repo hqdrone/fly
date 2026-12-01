@@ -3,7 +3,7 @@ import { Game } from './game.js';
 import { UI } from './ui.js';
 import { Net } from './net.js';
 import { Sfx } from './audio.js';
-import { LEVELS } from './config.js';
+import { LEVELS, SKINS } from './config.js';
 import { Storage, probeServer, fetchRecords, submitScore } from './storage.js';
 
 const storage = new Storage();
@@ -83,6 +83,28 @@ ui.on('solo', () => {
   leaveRoom();
   ui.hide();
   game.startSolo();
+});
+
+// ---------- магазин нарядов ----------
+ui.on('shop', () => ui.showShop());
+ui.on('skin', (id) => {
+  audio.unlock();
+  const s = SKINS.find((k) => k.id === id);
+  if (!s) return;
+  if (!storage.owns(id)) {
+    if (!storage.buy(id, s.price)) {
+      audio.hurt();
+      ui.toast(`Нужно ещё ${s.price - storage.coins} монеток — полетай!`);
+      return;
+    }
+    audio.record();
+    ui.toast(`Куплено: ${s.name}!`);
+  } else {
+    audio.coin();
+  }
+  storage.skin = id;
+  game.setSkin(id);
+  ui.showShop();
 });
 
 // ---------- уровни ----------
@@ -201,7 +223,7 @@ function joinRoom() {
       ui.show('scr-menu');
     },
   });
-  net.connect(storage.name, storage.color);
+  net.connect(storage.name, storage.color, storage.skin);
 }
 
 function leaveRoom() {

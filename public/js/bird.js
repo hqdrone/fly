@@ -1,11 +1,12 @@
 // Птичка: физика (только по вертикали) и анимация.
 import { PHYSICS, BIRD_R, GROUND_Y, CEIL_Y } from './config.js';
-import { getBirdFrames, WING_CYCLE } from './gfx.js';
+import { getBirdFrames, getSkin, WING_CYCLE, BIRD_COLORS } from './gfx.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Bird {
-  constructor(color) {
+  constructor(color, skin = 'none') {
+    this.skin = skin; // наряд из магазина: 'cap', 'crown', 'rainbow'…
     this.setColor(color);
     this.reset();
   }
@@ -86,7 +87,9 @@ export class Bird {
 
   draw(c, x, y, alpha = 1, scale = 1) {
     if (this.hidden) return;
-    const f = this.frames[WING_CYCLE[this.wingFrame]][this.blink > 0 || !this.alive ? 1 : 0];
+    // радужная птичка переливается всеми цветами
+    const frames = this.skin === 'rainbow' ? getBirdFrames(BIRD_COLORS[Math.floor(performance.now() / 110) % BIRD_COLORS.length]) : this.frames;
+    const f = frames[WING_CYCLE[this.wingFrame]][this.blink > 0 || !this.alive ? 1 : 0];
     const a = Math.round(this.angle / 0.15) * 0.15; // ступенчатый поворот — по-пиксельному
     c.save();
     if (alpha < 1) c.globalAlpha = alpha;
@@ -94,6 +97,8 @@ export class Bird {
     if (a) c.rotate(a);
     if (scale !== 1) c.scale(scale, scale);
     c.drawImage(f, -(f.width >> 1), -(f.height >> 1));
+    const sk = getSkin(this.skin);
+    if (sk) c.drawImage(sk.img, -(f.width >> 1) + sk.x, -(f.height >> 1) + sk.y);
     c.restore();
   }
 }

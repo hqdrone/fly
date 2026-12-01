@@ -7,12 +7,12 @@ export class Net {
     this.closing = false;
   }
 
-  connect(name, color) {
+  connect(name, color, skin = 'none') {
     const url = new URL('ws', location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = (this.ws = new WebSocket(url));
     ws.onopen = () => {
-      this.send({ type: 'hello', name, color });
+      this.send({ type: 'hello', name, color, skin });
       this.ping();
       this.pingTimer = setInterval(() => this.ping(), 2000);
     };

@@ -41,7 +41,7 @@ export class Game {
     this.world = new WorldTour(); // деревня → лес → … каждые 500 м
     this.particles = new Particles();
     this.profile = DIFFICULTY.normal;
-    this.bird = new Bird(BIRD_COLORS[storage.color]);
+    this.bird = new Bird(BIRD_COLORS[storage.color], storage.skin);
     this.held = false;
     this.hooks = {}; // onSoloOver(result), onPos(t,y,vy), onDead(meters,coins)
     this.fx = []; // крупные надписи
@@ -74,6 +74,10 @@ export class Game {
       left: Math.floor((vw - cw) / 2) + 'px', top: Math.floor((vh - ch) / 2) + 'px',
     });
     this.ctx.imageSmoothingEnabled = false;
+  }
+
+  setSkin(id) {
+    this.bird.skin = id;
   }
 
   setColor(idx) {
@@ -189,7 +193,7 @@ export class Game {
     }
     for (const p of participants) {
       if (p.id === myId) continue;
-      const bird = new Bird(BIRD_COLORS[p.color] || BIRD_COLORS[0]);
+      const bird = new Bird(BIRD_COLORS[p.color] || BIRD_COLORS[0], p.skin || 'none');
       bird.alive = p.alive !== false;
       bird.hidden = !bird.alive;
       this.remote.set(p.id, { id: p.id, name: p.name, color: BIRD_COLORS[p.color], bird, samples: [], alive: bird.alive, vy: 0 });

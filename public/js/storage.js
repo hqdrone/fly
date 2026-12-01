@@ -3,7 +3,7 @@ const KEY = 'fly.v1';
 
 export class Storage {
   constructor() {
-    this.d = { name: 'ПАП', color: 0, muted: false, best: 0, bestKids: 0, kids: false, coins: 0, levels: {} };
+    this.d = { name: 'ПАП', color: 0, muted: false, best: 0, bestKids: 0, kids: false, coins: 0, levels: {}, skins: ['none'], skin: 'none' };
     try {
       Object.assign(this.d, JSON.parse(localStorage.getItem(KEY) || '{}'));
     } catch {
@@ -39,6 +39,20 @@ export class Storage {
     }
   }
   levelOpen(i) { return i === 0 || this.levelStars(i - 1) > 0; }
+
+  // наряды
+  get skin() { return this.d.skin; }
+  set skin(v) { this.d.skin = v; this.save(); }
+  owns(id) { return id === 'none' || (this.d.skins || []).includes(id); }
+  // купить за монетки; true — получилось
+  buy(id, price) {
+    if (this.owns(id)) return true;
+    if (this.d.coins < price) return false;
+    this.d.coins -= price;
+    this.d.skins = [...(this.d.skins || []), id];
+    this.save();
+    return true;
+  }
 
   submitBest(meters) {
     const key = this.d.kids ? 'bestKids' : 'best';

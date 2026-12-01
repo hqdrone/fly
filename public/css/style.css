@@ -543,3 +543,64 @@ h3 {
   70% { transform: scale(1.3); }
   to { transform: scale(1); }
 }
+
+/* ---------- магазин нарядов ---------- */
+.purse {
+  font-size: 0.7em;
+  color: #b8860b;
+  margin-left: 0.4em;
+}
+
+.shop {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: clamp(4px, 1.2vh, 10px);
+  overflow-y: auto;
+}
+
+.item {
+  font: inherit;
+  font-weight: 800;
+  font-size: clamp(11px, 3.4vh, 16px);
+  color: #2b1d14;
+  background: #fff;
+  border: 4px solid #2b1d14;
+  border-radius: 6px;
+  box-shadow: 0 4px 0 #2b1d14;
+  padding: 0.25em 0.15em;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1.1;
+}
+
+.item:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #2b1d14;
+}
+
+.item canvas {
+  width: clamp(36px, 13vh, 60px);
+  image-rendering: pixelated;
+}
+
+.item.on {
+  background: #c8f2b8;
+}
+
+.item.poor {
+  background: #ece4d0;
+  color: #8a7d66;
+}
+
+.item .price {
+  font-size: 0.9em;
+  color: #b8860b;
+}
+
+.item.on .price {
+  color: #2f8a2f;
+}

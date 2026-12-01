@@ -95,5 +95,16 @@ export const LEVELS = Array.from({ length: 10 }, (_, i) => ({
   world: Math.floor(i / 2), // номер мира в WORLD.order
 }));
 
+// Наряды в магазине (рисунки — в gfx.js, SKIN_ART)
+export const SKINS = [
+  { id: 'none', name: 'Без наряда', price: 0 },
+  { id: 'bow', name: 'Бантик', price: 15 },
+  { id: 'cap', name: 'Кепка', price: 25 },
+  { id: 'glasses', name: 'Очки', price: 35 },
+  { id: 'party', name: 'Колпак', price: 45 },
+  { id: 'crown', name: 'Корона', price: 80 },
+  { id: 'rainbow', name: 'Радуга', price: 120 },
+];
+
 export const SEND_RATE = 15; // сколько раз в секунду отправлять позицию
 export const REMOTE_DELAY = 0.12; // задержка отрисовки чужих птичек для плавной интерполяции, сек
