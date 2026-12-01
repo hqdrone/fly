@@ -134,6 +134,10 @@ game.hooks.onPos = (t, y, vy, lives) => {
   net?.send({ type: 'pos', t: Math.round(t * 1000) / 1000, y: Math.round(y * 10) / 10, vy: Math.round(vy), l: lives });
 };
 
+game.hooks.onPrank = (kind) => {
+  net?.send({ type: 'prank', kind });
+};
+
 game.hooks.onDead = (meters, coins) => {
   storage.addCoins(coins);
   net?.send({ type: 'dead', meters });
@@ -158,6 +162,7 @@ function joinRoom() {
     },
     pos: (m) => game.remotePos(m),
     dead: (m) => game.remoteDead(m),
+    prank: (m) => game.remotePrank(m),
     results: (m) => {
       game.endRace();
       ui.showResults(m.results, myId);

@@ -13,7 +13,7 @@ import { Track } from './track.js';
 import { Bird } from './bird.js';
 import { createWorld } from './background.js';
 import { Particles } from './particles.js';
-import { drawText, drawCoin, getHeart, getBonusIcon, drawBonus, fillCircle, BIRD_COLORS, PAL } from './gfx.js';
+import { drawText, drawCoin, getHeart, getBonusIcon, getBigCloud, drawBonus, fillCircle, BIRD_COLORS, PAL } from './gfx.js';
 import { randomSeed } from './rng.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -28,6 +28,8 @@ const BONUS_TEXT = {
   double: ['МОНЕТКИ ×2!', '#ffd23f'],
 };
 const TIMED = Object.keys(BONUS.dur);
+const PRANKS = Object.keys(BONUS.prank); // 'cloud', 'wind'
+const PRANK_NAME = { cloud: ['ТУЧКУ', 'ТУЧКА'], wind: ['ВЕТЕР', 'ВЕТЕР'] };
 
 export class Game {
   constructor(canvas, audio, storage) {
@@ -109,6 +111,7 @@ export class Game {
     this.sentLives = this.lives;
     this.shield = false; // щит: следующий удар не отнимает сердечко
     this.bonus = Object.fromEntries(TIMED.map((k) => [k, 0])); // сколько секунд осталось
+    this.pranked = Object.fromEntries(PRANKS.map((k) => [k, 0])); // пакости, присланные соперниками
   }
 
   // ---------- запуск режимов ----------
@@ -176,6 +179,14 @@ export class Game {
       if (m.l < entry.lives) this.particles.feathers(this.camX + BIRD_X, m.y, r.color, 5);
       entry.lives = m.l;
     }
+  }
+
+  // соперник прислал пакость: { name, kind }
+  remotePrank(m) {
+    if (!this.isRace || this.mode !== 'play' || !this.bird.alive || !PRANKS.includes(m.kind)) return;
+    this.pranked[m.kind] = BONUS.prank[m.kind];
+    this.bigText(`${m.name} ПРИСЛАЛ ${PRANK_NAME[m.kind][0]}!`, '#ffd23f', 14, 1.8);
+    this.audio.hurt();
   }
 
   remoteDead(m) {
@@ -336,9 +347,11 @@ export class Game {
       // кончился призрак или малютка — чуть-чуть неуязвимости, чтобы не застрять в столбе
       if (this.bonus[k] <= 0 && (k === 'ghost' || k === 'small')) this.invuln = Math.max(this.invuln, BONUS.afterGrace);
     }
+    for (const k of PRANKS) if (this.pranked[k] > 0) this.pranked[k] -= dt;
 
     let ay = 0;
     for (const o of tr.obstacles) if (o.force) ay += o.force(bx, b.y, this.t);
+    if (this.pranked.wind > 0) ay += BONUS.windForce;
     if (b.step(dt, this.held, ay)) {
       // земля: подбрасывает вверх и отнимает сердечко (если птичка не мигает)
       b.y = GROUND_Y - BIRD_R - 1;
@@ -403,6 +416,14 @@ export class Game {
   }
 
   takeBonus(kind) {
+    if (kind === 'prank') {
+      // пакость улетает соперникам: тучка или ветер (выбор случайный — на трассу не влияет)
+      const p = PRANKS[Math.floor(Math.random() * PRANKS.length)];
+      this.bigText(`${PRANK_NAME[p][1]} ДЛЯ ВСЕХ!`, '#d5dbe2', 16, 1.3);
+      this.audio.bonus();
+      this.hooks.onPrank?.(p);
+      return;
+    }
     if (kind === 'shield') this.shield = true;
     else this.bonus[kind] = BONUS.dur[kind];
     const [text, color] = BONUS_TEXT[kind];
@@ -551,6 +572,7 @@ export class Game {
     }
     this.particles.draw(c, cx);
     c.restore();
+    this.drawPranks(c);
     this.drawHUD(c);
   }
 
@@ -625,15 +647,51 @@ export class Game {
     if (full) c.drawImage(getHeart(true), bw + 7, 25);
   }
 
-  // Действующие бонусы: значки с полоской оставшегося времени под метрами
+  // Пакости поверх мира: тучка закрывает кусок экрана впереди, ветер — штрихи вниз
+  drawPranks(c) {
+    if (!this.bird.alive) return;
+    const W = this.W, H = VIEW.H;
+    const wind = this.pranked.wind;
+    if (wind > 0) {
+      c.globalAlpha = Math.min(1, wind / 0.5, (BONUS.prank.wind - wind) / 0.3) * 0.7;
+      c.fillStyle = '#ffffff';
+      for (let i = 0; i < 18; i++) {
+        const x = Math.round((((i * 53 - this.clock * 50) % (W + 20)) + W + 20) % (W + 20)) - 10;
+        const y = Math.round((i * 29 + this.clock * 240) % (H + 20)) - 10;
+        c.fillRect(x, y, 1, 4);
+        c.fillRect(x - 1, y + 4, 1, 4);
+      }
+      c.globalAlpha = 1;
+    }
+    const cloud = this.pranked.cloud;
+    if (cloud > 0) {
+      const img = getBigCloud();
+      const a = Math.min(1, cloud / 0.6, (BONUS.prank.cloud - cloud) / 0.3);
+      const x = Math.round(W * 0.42 + Math.sin(this.clock * 0.8) * 16);
+      const y = Math.round(42 + Math.sin(this.clock * 0.6) * 14);
+      c.globalAlpha = a * 0.95;
+      c.drawImage(img, x, y);
+      // капельки дождя
+      c.fillStyle = '#3a86ff';
+      for (let i = 0; i < 10; i++) {
+        const dx = x + 14 + ((i * 37) % 92);
+        const dy = y + 60 + ((this.clock * 90 + i * 17) % 30);
+        c.fillRect(dx, Math.round(dy), 1, 2);
+      }
+      c.globalAlpha = 1;
+    }
+  }
+
+  // Действующие бонусы и пакости: значки с полоской оставшегося времени под метрами
   drawBonuses(c) {
     if (!this.bird.alive) return;
     const list = [];
-    if (this.shield) list.push(['shield', 1]);
-    for (const k of TIMED) if (this.bonus[k] > 0) list.push([k, this.bonus[k] / BONUS.dur[k]]);
+    if (this.shield) list.push(['shield', 1, 99]);
+    for (const k of TIMED) if (this.bonus[k] > 0) list.push([k, this.bonus[k] / BONUS.dur[k], BONUS.dur[k]]);
+    for (const k of PRANKS) if (this.pranked[k] > 0) list.push([k, this.pranked[k] / BONUS.prank[k], BONUS.prank[k]]);
     let x = Math.round(this.W / 2 - (list.length * 14 - 3) / 2);
-    for (const [k, p] of list) {
-      const left = p * (BONUS.dur[k] || 99);
+    for (const [k, p, dur] of list) {
+      const left = p * dur;
       // последние 1.5 с значок мигает: «скоро кончится»
       if (!(left < 1.5 && Math.floor(this.clock * 8) % 2 === 0)) c.drawImage(getBonusIcon(k), x, 24);
       if (k !== 'shield') {

@@ -89,7 +89,9 @@ export class Track {
       this.coins.push({ x: Math.round(end + space / 2), y: Math.round(this.y), taken: false, kind: 'heart' });
     } else if (x >= BONUS.from && this.rng.chance(this.p.bonusChance)) {
       // бонус в пузыре посередине между препятствиями
-      let kind = this.rng.weighted(Object.entries(BONUS.weights));
+      const entries = Object.entries(BONUS.weights);
+      if (this.race) entries.push(['prank', BONUS.prankWeight]); // пакость соперникам
+      let kind = this.rng.weighted(entries);
       if (kind === 'slow' && this.race) kind = 'shield';
       this.coins.push({ x: Math.round(end + space / 2), y: Math.round(this.y), taken: false, kind });
     } else if (this.rng.chance(0.45)) {

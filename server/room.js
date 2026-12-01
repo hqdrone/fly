@@ -6,6 +6,8 @@ import { cleanName } from './records.js';
 const COUNTDOWN_MS = 3300; // 3-2-1 + небольшой запас на сеть
 const MAX_RACE_MS = 20 * 60 * 1000;
 const COLORS = 8;
+const PRANKS = ['cloud', 'wind']; // «пакости» соперникам
+const PRANK_COOLDOWN_MS = 1000;
 
 export class Room {
   constructor(records) {
@@ -55,6 +57,16 @@ export class Room {
         const l = Math.max(0, Math.min(9, Math.floor(Number(m.l) || 0))); // сердечки
         if (!Number.isFinite(t) || !Number.isFinite(y)) return;
         this.broadcast({ type: 'pos', id: p.id, t, y, vy, l }, p.id);
+        break;
+      }
+      case 'prank': {
+        // подобрал пакость — пересылаем всем остальным, кто в забеге
+        const r = this.race && this.race.part.get(p.id);
+        if (!r || !r.alive || !PRANKS.includes(m.kind)) return;
+        const now = Date.now();
+        if (now - (p.lastPrank || 0) < PRANK_COOLDOWN_MS) return;
+        p.lastPrank = now;
+        this.broadcast({ type: 'prank', from: p.id, name: p.name, kind: m.kind }, p.id);
         break;
       }
       case 'dead':

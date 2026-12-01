@@ -1,7 +1,7 @@
 // WebSocket-клиент комнаты.
 export class Net {
   constructor(handlers) {
-    this.h = handlers; // { welcome, room, race, pos, dead, results, disconnect }
+    this.h = handlers; // { welcome, room, race, pos, dead, prank, results, disconnect }
     this.rtt = 60;
     this.ws = null;
     this.closing = false;

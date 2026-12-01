@@ -176,6 +176,14 @@ const BONUS_ART = {
     '.........', '.........', '..yyyy...', '.yyyykyo.', '.yyyyyyoo', '.ylllyy..', '..yyyy...', '.........', '.........'] },
   double: { pal: { c: '#b8860b', y: '#ffd23f', k: '#2b1d14' }, map: [
     '..ccccc..', '.cyyyyyc.', 'cyykkkyyc', 'cyyyyykyc', 'cyyykkyyc', 'cyykyyyyc', 'cyykkkkyc', '.cyyyyyc.', '..ccccc..'] },
+  // пакость на трассе: грозовая тучка с молнией
+  prank: { pal: { g: '#8a93a6', w: '#d5dbe2', y: '#ffd23f' }, map: [
+    '..ggg....', '.gwwwgg..', 'gwwwwwwg.', 'gwwwwwwwg', '.ggggggg.', '...yy....', '..yy.....', '...yy....', '..y......'] },
+  // значки пакостей, которые прислали тебе
+  cloud: { pal: { w: '#c4cad6', b: '#3a86ff' }, map: [
+    '.........', '..www....', '.wwwwww..', 'wwwwwwww.', 'wwwwwwwww', '.wwwwwww.', '.b..b..b.', '..b..b...', '.........'] },
+  wind: { pal: { w: '#bff3ff' }, map: [
+    '...www...', '...www...', '...www...', '.wwwwwww.', '..wwwww..', '...www...', '....w....', '.........', '.........'] },
 };
 const bonusCache = {};
 
@@ -213,6 +221,36 @@ export function drawBonus(c, kind, x, y, t) {
   c.fillRect(x - 6, by - 5, 2, 1);
   c.fillRect(x - 7, by - 4, 1, 2);
   c.drawImage(getBonusIcon(kind), x - 5, by - 5);
+}
+
+// большая тучка-пакость с недовольными глазками (рисуется один раз)
+let bigCloud = null;
+export function getBigCloud() {
+  if (bigCloud) return bigCloud;
+  const cv = makeCanvas(120, 66);
+  const c = cv.getContext('2d');
+  const puffs = [[30, 38, 22], [58, 28, 27], [88, 36, 23], [104, 46, 14], [16, 48, 14], [60, 46, 18]];
+  c.fillStyle = PAL.outline;
+  for (const [x, y, r] of puffs) fillCircle(c, x, y, r + 1);
+  c.fillStyle = '#8a93a6';
+  for (const [x, y, r] of puffs) fillCircle(c, x, y, r);
+  c.fillStyle = '#b4bccb';
+  for (const [x, y, r] of puffs) fillCircle(c, x - 2, y - 3, r - 4);
+  c.fillStyle = '#d5dbe2';
+  fillCircle(c, 52, 18, 8);
+  fillCircle(c, 26, 30, 6);
+  // глазки и бровки
+  c.fillStyle = PAL.outline;
+  c.fillRect(46, 36, 4, 5);
+  c.fillRect(66, 36, 4, 5);
+  c.fillRect(44, 32, 6, 1);
+  c.fillRect(66, 32, 6, 1);
+  c.fillRect(55, 46, 6, 1);
+  c.fillStyle = '#ffffff';
+  c.fillRect(46, 36, 1, 1);
+  c.fillRect(66, 36, 1, 1);
+  bigCloud = cv;
+  return cv;
 }
 
 // ---------- Птичка ----------
