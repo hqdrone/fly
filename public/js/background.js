@@ -363,7 +363,160 @@ class Forest extends VillageSummer {
   }
 }
 
-export const WORLDS = { village: VillageSummer, forest: Forest };
+// ---------- Зима: снег идёт, ёлки в снегу, снеговики ----------
+class Winter extends Forest {
+  makeSky() {
+    const W = VIEW.W_MAX, H = VIEW.H;
+    const cv = makeCanvas(W, H);
+    const c = cv.getContext('2d');
+    const cols = ['#86afd2', '#93b9d8', '#a1c3de', '#afcde4', '#bdd7ea', '#cbe0ef', '#d9e9f4', '#e7f2f9'];
+    const band = 20;
+    for (let y = 0; y < H; y++) {
+      const i = Math.min(cols.length - 1, Math.floor(y / band));
+      c.fillStyle = cols[i];
+      c.fillRect(0, y, W, 1);
+      if (y % band >= band - 2 && i + 1 < cols.length) {
+        c.fillStyle = cols[i + 1];
+        for (let x = y & 1; x < W; x += 2) c.fillRect(x, y, 1, 1);
+      }
+    }
+    c.fillStyle = '#f3f6e8';
+    fillCircle(c, 300, 28, 10);
+    c.fillStyle = '#ffffff';
+    fillCircle(c, 300, 28, 7);
+    return cv;
+  }
+
+  // ёлка с шапками снега на каждом ярусе
+  snowPine(c, x, base, h, dark, light) {
+    this.pine(c, x, base, h, dark, light);
+    const th = Math.round(h * 0.42);
+    c.fillStyle = '#ffffff';
+    for (let k = 0; k < 3; k++) {
+      const bottom = base - 3 - Math.round(k * h * 0.26);
+      const tw = h * 0.3 * (1 - k * 0.22);
+      c.fillRect(x - 1, bottom - th, 3, 2); // макушка яруса
+      const half = Math.round(tw);
+      c.fillRect(x - half, bottom - 1, half + 2, 1); // снег на лапах
+      c.fillRect(x - half + 1, bottom - 2, Math.max(1, half >> 1), 1);
+    }
+  }
+
+  makeHills() {
+    const TW = 384, H = VIEW.H;
+    const cv = makeCanvas(TW, H);
+    const c = cv.getContext('2d');
+    const r = mulberry32(53);
+    const P = TAU / TW;
+    const hy = (x) => Math.round(112 + 9 * Math.sin(P * x + 0.5) + 5 * Math.sin(P * 3 * x + 2) + 2 * Math.sin(P * 8 * x));
+    for (let k = 0; k < 22; k++) {
+      const x = Math.floor(r() * TW), h = 16 + Math.floor(r() * 14);
+      for (const off of [-TW, 0, TW]) this.snowPine(c, x + off, hy(x) + 4, h, '#6f93a3', '#84a7b6');
+    }
+    for (let x = 0; x < TW; x++) {
+      const y = hy(x);
+      c.fillStyle = '#dfe9f3';
+      c.fillRect(x, y, 1, H - y);
+      c.fillStyle = '#ffffff';
+      c.fillRect(x, y, 1, 2);
+    }
+    return cv;
+  }
+
+  makeMid() {
+    const TW = 320, H = VIEW.H;
+    const cv = makeCanvas(TW, H);
+    const c = cv.getContext('2d');
+    const r = mulberry32(61);
+    const P = TAU / TW;
+    const my = (x) => Math.round(144 + 4 * Math.sin(P * 2 * x + 2) + 3 * Math.sin(P * 5 * x + 1));
+    for (let k = 0; k < 7; k++) {
+      const x = Math.floor(r() * TW), h = 48 + Math.floor(r() * 34);
+      for (const off of [-TW, 0, TW]) this.snowPine(c, x + off, my(x) + 3, h, '#2d6a5a', '#3d7f6d');
+    }
+    for (let x = 0; x < TW; x++) {
+      const y = my(x);
+      c.fillStyle = '#eef4fa';
+      c.fillRect(x, y, 1, H - y);
+      c.fillStyle = '#ffffff';
+      c.fillRect(x, y, 1, 1);
+      if ((x * 7) % 13 === 0) {
+        c.fillStyle = '#d3e1ee';
+        c.fillRect(x, y + 6 + (x % 5), 3, 1);
+      }
+    }
+    for (const sx of [70, 230]) {
+      for (const off of [-TW, 0, TW]) this.snowman(c, sx + off, my(sx) + 8);
+    }
+    return cv;
+  }
+
+  snowman(c, x, base) {
+    c.fillStyle = PAL.outline;
+    fillCircle(c, x, base - 6, 7);
+    fillCircle(c, x, base - 16, 5);
+    c.fillStyle = '#ffffff';
+    fillCircle(c, x, base - 6, 6);
+    fillCircle(c, x, base - 16, 4);
+    c.fillStyle = '#d3e1ee';
+    c.fillRect(x + 2, base - 4, 3, 2);
+    c.fillStyle = PAL.outline;
+    c.fillRect(x - 2, base - 17, 1, 1); // глазки
+    c.fillRect(x + 1, base - 17, 1, 1);
+    c.fillRect(x, base - 8, 1, 1); // пуговицы
+    c.fillRect(x, base - 5, 1, 1);
+    c.fillStyle = '#ff8c1a';
+    c.fillRect(x, base - 15, 3, 1); // морковка
+    c.fillStyle = '#e63946';
+    c.fillRect(x - 4, base - 12, 9, 2); // шарф
+    c.fillRect(x + 3, base - 11, 2, 4);
+    c.fillStyle = '#6e4320';
+    c.fillRect(x - 9, base - 11, 4, 1); // руки-веточки
+    c.fillRect(x + 6, base - 11, 4, 1);
+    c.fillRect(x - 10, base - 12, 1, 1);
+    c.fillRect(x + 10, base - 12, 1, 1);
+  }
+
+  makeGround() {
+    const TW = 32, h = VIEW.H - GROUND_Y;
+    const cv = makeCanvas(TW, h);
+    const c = cv.getContext('2d');
+    const r = mulberry32(13);
+    c.fillStyle = '#cddcea';
+    c.fillRect(0, 0, TW, h);
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 0, TW, 4);
+    c.fillStyle = '#e3edf6';
+    c.fillRect(0, 4, TW, 2);
+    for (let x = 0; x < TW; x++) {
+      if (r() < 0.2) {
+        c.fillStyle = '#e3edf6';
+        c.fillRect(x, 0, 1, 1);
+      }
+    }
+    for (let k = 0; k < 9; k++) {
+      c.fillStyle = r() < 0.5 ? '#b5c9dc' : '#ffffff';
+      c.fillRect(Math.floor(r() * TW), 7 + Math.floor(r() * (h - 8)), 2, 1);
+    }
+    return cv;
+  }
+
+  drawBack(c, cx, W, time) {
+    VillageSummer.prototype.drawBack.call(this, c, cx, W, time);
+    // снег: хлопья разного размера, ближние падают быстрее
+    c.fillStyle = '#ffffff';
+    for (let i = 0; i < 40; i++) {
+      const near = i % 4 === 0;
+      const sp = near ? 30 : 16 + (i % 3) * 4;
+      const x = Math.round((((i * 47 - time * 10 - cx * (near ? 0.7 : 0.3)) % (W + 10)) + W + 10) % (W + 10)) - 5;
+      const y = Math.round((i * 29 + time * sp) % 175) - 4;
+      const sw = Math.round(Math.sin(time * 1.5 + i) * 2);
+      c.fillRect(x + sw, y, near ? 2 : 1, near ? 2 : 1);
+    }
+  }
+}
+
+export const WORLDS = { village: VillageSummer, forest: Forest, winter: Winter };
 
 export function createWorld(name = 'village') {
   return new (WORLDS[name] || VillageSummer)();

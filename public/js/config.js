@@ -79,7 +79,7 @@ export const BONUS = {
 };
 
 // Миры: каждые every px мир меняется по кругу, fade — длина плавного перехода фона
-export const WORLD = { every: 5000, fade: 260, order: ['village', 'forest'] };
+export const WORLD = { every: 5000, fade: 260, order: ['village', 'forest', 'winter'] };
 
 export const SEND_RATE = 15; // сколько раз в секунду отправлять позицию
 export const REMOTE_DELAY = 0.12; // задержка отрисовки чужих птичек для плавной интерполяции, сек

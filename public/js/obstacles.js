@@ -118,8 +118,71 @@ function drawTrunk(c, x, w, y0, y1, capAtBottom) {
   }
 }
 
+// Зима: ледяная колонна. Верхняя — с сосульками, нижняя — со снежной шапкой.
+const ICE = { o: PAL.outline, b: '#a8d8f0', l: '#d6f1ff', d: '#6fb0d6', snow: '#ffffff', snowD: '#d8e6f2' };
+function drawIce(c, x, w, y0, y1, capAtBottom) {
+  const h = y1 - y0;
+  if (h <= 0) return;
+  c.fillStyle = ICE.o;
+  c.fillRect(x, y0, w, h);
+  c.fillStyle = ICE.b;
+  c.fillRect(x + 1, y0, w - 2, h);
+  c.fillStyle = ICE.l;
+  c.fillRect(x + 2, y0, 2, h);
+  c.fillStyle = ICE.d;
+  c.fillRect(x + w - 4, y0, 2, h);
+  // блики-трещинки
+  c.fillStyle = '#ffffff';
+  for (let y = y0 + 5; y < y1 - 6; y += 11) {
+    const k = 5 + Math.floor(hash(x * 0.29 + y) * (w - 11));
+    c.fillRect(x + k, y, 1, 1);
+    c.fillRect(x + k + 1, y + 1, 1, 1);
+    c.fillRect(x + k + 2, y + 2, 1, 1);
+  }
+  if (capAtBottom) {
+    // ледяной край и сосульки (чуть короче, чем кажется — прощают касание)
+    c.fillStyle = ICE.o;
+    c.fillRect(x - 1, y1 - 4, w + 2, 4);
+    c.fillStyle = ICE.l;
+    c.fillRect(x, y1 - 3, w, 2);
+    for (let ix = x + 1; ix < x + w - 1; ix += 4) {
+      const len = 2 + Math.floor(hash(ix * 1.7) * 4);
+      for (let k = 0; k < len; k++) {
+        const wd = k < len - 1 ? 3 : 1;
+        c.fillStyle = ICE.o;
+        c.fillRect(ix - (wd >> 1), y1 + k, wd, 1);
+        c.fillStyle = ICE.l;
+        if (wd > 1) c.fillRect(ix, y1 + k, 1, 1);
+      }
+    }
+  } else {
+    // снежная шапка
+    c.fillStyle = ICE.o;
+    c.fillRect(x - 2, y0, w + 4, 6);
+    c.fillRect(x + 2, y0 - 2, 7, 2);
+    c.fillRect(x + w - 9, y0 - 1, 6, 1);
+    c.fillStyle = ICE.snow;
+    c.fillRect(x - 1, y0 + 1, w + 2, 3);
+    c.fillRect(x + 3, y0 - 1, 5, 2);
+    c.fillRect(x + w - 8, y0, 4, 1);
+    c.fillStyle = ICE.snowD;
+    c.fillRect(x - 1, y0 + 4, w + 2, 1);
+  }
+}
+
+// зимой на брёвнах и блоках лежит снег
+function drawSnowTop(c, x, y, w) {
+  c.fillStyle = PAL.outline;
+  c.fillRect(x + 1, y - 2, w - 2, 2);
+  c.fillStyle = ICE.snow;
+  c.fillRect(x + 2, y - 1, w - 4, 2);
+  c.fillRect(x + 1, y + 1, 1, 1);
+  c.fillRect(x + w - 2, y + 1, 1, 1);
+}
+
 function drawPostThemed(theme, c, x, w, y0, y1, capAtBottom) {
-  if (theme === 'forest') drawTrunk(c, x, w, y0, y1, capAtBottom);
+  if (theme === 'winter') drawIce(c, x, w, y0, y1, capAtBottom);
+  else if (theme === 'forest') drawTrunk(c, x, w, y0, y1, capAtBottom);
   else drawPost(c, x, w, y0, y1, capAtBottom);
 }
 
@@ -142,7 +205,24 @@ function drawMossLog(c, x, y, w, h) {
   for (let i = 2; i < w - 2; i += 3) c.fillRect(x + i, y + 1, 1, 1);
 }
 
+// Зима: ледяной блок со снегом сверху (вместо тюка сена)
+function drawIceBlock(c, x, y, w, h) {
+  c.fillStyle = PAL.outline;
+  c.fillRect(x, y, w, h);
+  c.fillStyle = ICE.b;
+  c.fillRect(x + 1, y + 1, w - 2, h - 2);
+  c.fillStyle = ICE.l;
+  c.fillRect(x + 1, y + 1, 2, h - 2);
+  c.fillRect(x + 4, y + 3, 3, 1);
+  c.fillStyle = ICE.d;
+  c.fillRect(x + w - 3, y + 1, 2, h - 2);
+  c.fillRect(x + 1, y + h - 2, w - 2, 1);
+  c.fillStyle = ICE.snow;
+  c.fillRect(x + 1, y + 1, w - 2, 2);
+}
+
 function drawBale(c, x, y, w, h, theme) {
+  if (theme === 'winter') return drawIceBlock(c, x, y, w, h);
   if (theme === 'forest') return drawMossLog(c, x, y, w, h);
   c.fillStyle = PAL.outline;
   c.fillRect(x, y, w, h);
@@ -289,6 +369,7 @@ export class Swing {
     pixelLine(c, px - 12, this.py, x - 12, y - 3);
     pixelLine(c, px + 12, this.py, x + 12, y - 3);
     drawLog(c, x - this.lw / 2, y - this.lh / 2, this.lw, this.lh);
+    if (this.theme === 'winter') drawSnowTop(c, Math.round(x - this.lw / 2), Math.round(y - this.lh / 2), this.lw);
     if (this.post) drawPostThemed(this.theme, c, this.post.x - cx, this.post.w, Math.round(this.post.top), GROUND_Y, false);
   }
 }
@@ -325,6 +406,11 @@ export class Bees {
 }
 
 // ---------- 5. Пещера: волнистые пол и потолок ----------
+const ICE_CAVE = {
+  dirt: '#7d9fbd', dirtDark: '#5f7f9c', dirtLight: '#b4d0e6',
+  grass: '#ffffff', grassDark: '#d8e6f2', grassLight: '#ffffff',
+};
+
 export class Cave {
   constructor(o) {
     Object.assign(this, o); // x, len, gap, c0, a1, k1, p1, a2, k2, p2, ramp
@@ -357,6 +443,7 @@ export class Cave {
     return false;
   }
   draw(c, cx, t, W) {
+    const P = this.theme === 'winter' ? ICE_CAVE : PAL; // зимой — ледяная пещера в снегу
     let wx = Math.max(this.x, cx);
     if (wx & 1) wx--;
     const end = Math.min(this.x + this.len, cx + W + 2);
@@ -367,32 +454,32 @@ export class Cave {
       const top = Math.round(b[0]), bot = Math.round(b[1]);
       const h = hash(wx);
       if (top > 0) {
-        c.fillStyle = PAL.dirt;
+        c.fillStyle = P.dirt;
         c.fillRect(sx, 0, 2, top);
-        c.fillStyle = PAL.dirtDark;
+        c.fillStyle = P.dirtDark;
         c.fillRect(sx, top - 2, 2, 2);
         if (h < 0.15 && top > 12) {
-          c.fillStyle = PAL.dirtLight;
+          c.fillStyle = P.dirtLight;
           c.fillRect(sx, 2 + Math.floor(h * 997) % (top - 8), 2, 2);
         }
         if (h > 0.8) {
-          c.fillStyle = PAL.grassDark;
+          c.fillStyle = P.grassDark;
           c.fillRect(sx, top, 1, 1 + Math.floor(h * 31) % 4);
         }
       }
       if (bot < GROUND_Y) {
-        c.fillStyle = PAL.dirt;
+        c.fillStyle = P.dirt;
         c.fillRect(sx, bot, 2, GROUND_Y - bot);
-        c.fillStyle = PAL.grass;
+        c.fillStyle = P.grass;
         c.fillRect(sx, bot, 2, 2);
-        c.fillStyle = PAL.grassDark;
+        c.fillStyle = P.grassDark;
         c.fillRect(sx, bot + 2, 2, 1);
         if (h < 0.15 && GROUND_Y - bot > 12) {
-          c.fillStyle = PAL.dirtLight;
+          c.fillStyle = P.dirtLight;
           c.fillRect(sx, bot + 5 + Math.floor(h * 997) % (GROUND_Y - bot - 8), 2, 2);
         }
         if (h > 0.85) {
-          c.fillStyle = PAL.grassLight;
+          c.fillStyle = P.grassLight;
           c.fillRect(sx, bot - 1, 1, 1);
         }
       }
