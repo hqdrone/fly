@@ -1,6 +1,7 @@
 // Параллакс-фон. Слои рисуются один раз в offscreen-канвасы и потом повторяются.
 // Новый мир = новый класс с теми же drawBack/drawGround (см. WORLDS внизу).
-import { VIEW, GROUND_Y } from './config.js';
+import { VIEW, GROUND_Y, WORLD } from './config.js';
+import { worldAt } from './world.js';
 import { makeCanvas, fillCircle, PAL } from './gfx.js';
 import { mulberry32 } from './rng.js';
 
@@ -201,8 +202,203 @@ class VillageSummer {
   }
 }
 
-export const WORLDS = { village: VillageSummer };
+// ---------- Лес: ёлки, мухоморы, листья падают ----------
+class Forest extends VillageSummer {
+  makeSky() {
+    const W = VIEW.W_MAX, H = VIEW.H;
+    const cv = makeCanvas(W, H);
+    const c = cv.getContext('2d');
+    const cols = ['#4f9fb8', '#5aa9bd', '#67b3c2', '#76bdc6', '#87c7ca', '#9ad1cf', '#aedbd4', '#c3e5da'];
+    const band = 20;
+    for (let y = 0; y < H; y++) {
+      const i = Math.min(cols.length - 1, Math.floor(y / band));
+      c.fillStyle = cols[i];
+      c.fillRect(0, y, W, 1);
+      if (y % band >= band - 2 && i + 1 < cols.length) {
+        c.fillStyle = cols[i + 1];
+        for (let x = y & 1; x < W; x += 2) c.fillRect(x, y, 1, 1);
+      }
+    }
+    c.fillStyle = '#fff1b8';
+    fillCircle(c, 70, 30, 11);
+    c.fillStyle = '#fffbe6';
+    fillCircle(c, 70, 30, 8);
+    return cv;
+  }
+
+  // ёлка: ствол + три яруса треугольников
+  pine(c, x, base, h, dark, light) {
+    c.fillStyle = '#5a3a1e';
+    c.fillRect(x - 1, base - 4, 3, 4);
+    const tiers = 3, th = Math.round(h * 0.42);
+    for (let k = 0; k < tiers; k++) {
+      const bottom = base - 3 - Math.round(k * h * 0.26);
+      const tw = h * 0.3 * (1 - k * 0.22);
+      for (let j = 0; j < th; j++) {
+        const half = Math.round((tw * j) / th);
+        const y = bottom - th + j;
+        c.fillStyle = dark;
+        c.fillRect(x - half, y, half * 2 + 1, 1);
+        if (light && half > 0) {
+          c.fillStyle = light;
+          c.fillRect(x - half, y, Math.max(1, half >> 1), 1);
+        }
+      }
+    }
+  }
+
+  makeHills() {
+    const TW = 384, H = VIEW.H;
+    const cv = makeCanvas(TW, H);
+    const c = cv.getContext('2d');
+    const r = mulberry32(31);
+    const P = TAU / TW;
+    const hy = (x) => Math.round(110 + 8 * Math.sin(P * x + 2) + 5 * Math.sin(P * 3 * x + 1) + 2 * Math.sin(P * 9 * x));
+    // дальний ельник — плотные силуэты
+    for (let k = 0; k < 40; k++) {
+      const x = Math.floor(r() * TW), h = 18 + Math.floor(r() * 16);
+      for (const off of [-TW, 0, TW]) this.pine(c, x + off, hy(x) + 4, h, '#5e9c8a', null);
+    }
+    for (let x = 0; x < TW; x++) {
+      const y = hy(x);
+      c.fillStyle = '#6aa892';
+      c.fillRect(x, y, 1, H - y);
+    }
+    return cv;
+  }
+
+  makeMid() {
+    const TW = 320, H = VIEW.H;
+    const cv = makeCanvas(TW, H);
+    const c = cv.getContext('2d');
+    const r = mulberry32(41);
+    const P = TAU / TW;
+    const my = (x) => Math.round(144 + 4 * Math.sin(P * 2 * x + 1) + 3 * Math.sin(P * 5 * x));
+    // большие ёлки
+    for (let k = 0; k < 9; k++) {
+      const x = Math.floor(r() * TW), h = 50 + Math.floor(r() * 36);
+      for (const off of [-TW, 0, TW]) this.pine(c, x + off, my(x) + 3, h, '#2f7a45', '#3f9455');
+    }
+    for (let x = 0; x < TW; x++) {
+      const y = my(x);
+      c.fillStyle = '#3f8a3e';
+      c.fillRect(x, y, 1, H - y);
+      c.fillStyle = '#5aa64a';
+      c.fillRect(x, y, 1, 1);
+    }
+    // папоротники и мухоморы
+    for (let k = 0; k < 14; k++) {
+      const x = Math.floor(r() * TW), y = my(x) + 4 + Math.floor(r() * 8);
+      for (const off of [-TW, 0, TW]) {
+        if (k % 3 === 0) this.mushroom(c, x + off, y);
+        else this.fern(c, x + off, y);
+      }
+    }
+    return cv;
+  }
+
+  mushroom(c, x, y) {
+    c.fillStyle = '#f1ead8';
+    c.fillRect(x - 1, y - 3, 2, 3);
+    c.fillStyle = '#e63946';
+    c.fillRect(x - 3, y - 5, 6, 2);
+    c.fillRect(x - 2, y - 6, 4, 1);
+    c.fillStyle = '#ffffff';
+    c.fillRect(x - 2, y - 5, 1, 1);
+    c.fillRect(x + 1, y - 6, 1, 1);
+  }
+
+  fern(c, x, y) {
+    c.fillStyle = '#2f7a45';
+    for (let i = 0; i < 4; i++) {
+      c.fillRect(x - 4 + i, y - 1 - i, 1, 1);
+      c.fillRect(x + 4 - i, y - 1 - i, 1, 1);
+    }
+    c.fillRect(x, y - 6, 1, 6);
+    c.fillStyle = '#4fa055';
+    c.fillRect(x - 2, y - 3, 1, 1);
+    c.fillRect(x + 2, y - 3, 1, 1);
+  }
+
+  makeGround() {
+    const TW = 32, h = VIEW.H - GROUND_Y;
+    const cv = makeCanvas(TW, h);
+    const c = cv.getContext('2d');
+    const r = mulberry32(9);
+    c.fillStyle = '#5b3a1e';
+    c.fillRect(0, 0, TW, h);
+    c.fillStyle = '#3f8a3e';
+    c.fillRect(0, 0, TW, 3);
+    c.fillStyle = '#2f6a33';
+    c.fillRect(0, 3, TW, 1);
+    for (let x = 0; x < TW; x++) {
+      if (r() < 0.3) {
+        c.fillStyle = '#5aa64a';
+        c.fillRect(x, 0, 1, 1);
+      }
+      if (r() < 0.25) {
+        c.fillStyle = '#3f8a3e';
+        c.fillRect(x, 3, 1, 1 + Math.floor(r() * 2));
+      }
+    }
+    // хвоинки и шишки
+    for (let k = 0; k < 10; k++) {
+      c.fillStyle = r() < 0.5 ? '#a8703a' : '#3e2612';
+      c.fillRect(Math.floor(r() * TW), 6 + Math.floor(r() * (h - 7)), r() < 0.3 ? 2 : 1, 1);
+    }
+    return cv;
+  }
+
+  drawBack(c, cx, W, time) {
+    super.drawBack(c, cx, W, time);
+    // падающие листики
+    const cols = ['#e0902a', '#c8553d', '#8bbf4a'];
+    for (let i = 0; i < 12; i++) {
+      const x = Math.round((((i * 61 - time * 14 - cx * 0.6) % (W + 10)) + W + 10) % (W + 10)) - 5;
+      const y = Math.round((i * 37 + time * (14 + (i % 3) * 4)) % 170);
+      const sw = Math.round(Math.sin(time * 2 + i) * 2);
+      c.fillStyle = cols[i % 3];
+      c.fillRect(x + sw, y, 2, 1);
+    }
+  }
+}
+
+export const WORLDS = { village: VillageSummer, forest: Forest };
 
 export function createWorld(name = 'village') {
   return new (WORLDS[name] || VillageSummer)();
+}
+
+// Путешествие по мирам: каждые WORLD.every px мир меняется, фон плавно перетекает.
+export class WorldTour {
+  constructor() {
+    this.cache = {};
+  }
+  get(name) {
+    return (this.cache[name] ||= createWorld(name));
+  }
+  // [прошлый мир, текущий, насколько проявился текущий 0..1]
+  mix(cx, W) {
+    const x = cx + W / 2;
+    const i = Math.floor(x / WORLD.every);
+    const a = i > 0 ? Math.min(1, (x - i * WORLD.every) / WORLD.fade) : 1;
+    return [worldAt(i - 1), worldAt(i), a];
+  }
+  name(cx, W) {
+    return this.mix(cx, W)[1];
+  }
+  drawBack(c, cx, W, time) {
+    const [prev, cur, a] = this.mix(cx, W);
+    if (a < 1) this.get(prev).drawBack(c, cx, W, time);
+    c.globalAlpha = a;
+    this.get(cur).drawBack(c, cx, W, time);
+    c.globalAlpha = 1;
+  }
+  drawGround(c, cx, W) {
+    const [prev, cur, a] = this.mix(cx, W);
+    if (a < 1) this.get(prev).drawGround(c, cx, W);
+    c.globalAlpha = a;
+    this.get(cur).drawGround(c, cx, W);
+    c.globalAlpha = 1;
+  }
 }

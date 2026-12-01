@@ -1,8 +1,8 @@
 // Генератор трассы из seed. Строит препятствия и монетки по мере полёта.
 // Одинаковый seed + профиль = одинаковая трасса на всех устройствах.
 import { RNG } from './rng.js';
-import { GROUND_Y, CEIL_Y, PHYSICS, ACTIVATE_AHEAD, BIRD_X, LIVES, BONUS } from './config.js';
-import { speedAtDist } from './world.js';
+import { GROUND_Y, CEIL_Y, PHYSICS, ACTIVATE_AHEAD, BIRD_X, LIVES, BONUS, WORLD } from './config.js';
+import { speedAtDist, worldAt } from './world.js';
 import { Pipe, Bale, Swing, Bees, Cave, Fan } from './obstacles.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -82,7 +82,11 @@ export class Track {
     const type = this.pickType(x);
     this.seen.add(type);
     this.last = type;
+    const n0 = this.obstacles.length;
     const end = GENERATORS[type].call(this, x, d);
+    // препятствие рисуется в стиле мира, в котором стоит (деревня, лес…)
+    const theme = worldAt(Math.floor(x / WORLD.every));
+    for (let i = n0; i < this.obstacles.length; i++) this.obstacles[i].theme = theme;
     const space = this.spacing(d);
     if (x >= LIVES.heartsFrom && this.rng.chance(this.p.heartChance)) {
       // сердечко посередине между препятствиями

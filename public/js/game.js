@@ -11,7 +11,7 @@ import { VIEW, BIRD_X, BIRD_R, SIM_STEP, DIFFICULTY, SEND_RATE, REMOTE_DELAY, GR
 import { distAt } from './world.js';
 import { Track } from './track.js';
 import { Bird } from './bird.js';
-import { createWorld } from './background.js';
+import { WorldTour } from './background.js';
 import { Particles } from './particles.js';
 import { drawText, drawCoin, getHeart, getBonusIcon, getBigCloud, drawBonus, fillCircle, BIRD_COLORS, PAL } from './gfx.js';
 import { randomSeed } from './rng.js';
@@ -38,7 +38,7 @@ export class Game {
     this.storage = storage;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.W = VIEW.W_DEFAULT;
-    this.world = createWorld('village');
+    this.world = new WorldTour(); // деревня → лес → … каждые 500 м
     this.particles = new Particles();
     this.profile = DIFFICULTY.normal;
     this.bird = new Bird(BIRD_COLORS[storage.color]);

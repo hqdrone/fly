@@ -56,7 +56,94 @@ function drawPost(c, x, w, y0, y1, capAtBottom) {
   c.fillRect(x + w - 3, cy + 2, 1, 1);
 }
 
-function drawBale(c, x, y, w, h) {
+// Лес: ствол дерева. Нижний — пень со срезом, верхний — обломанный ствол с веточками.
+const BARK = { o: PAL.outline, b: '#7a5230', l: '#9a6b3e', d: '#553619', cut: '#e0c48a', ring: '#b8925a', n: '#2f7a45', nl: '#4a9a55' };
+function drawTrunk(c, x, w, y0, y1, capAtBottom) {
+  const h = y1 - y0;
+  if (h <= 0) return;
+  c.fillStyle = BARK.o;
+  c.fillRect(x, y0, w, h);
+  c.fillStyle = BARK.b;
+  c.fillRect(x + 1, y0, w - 2, h);
+  c.fillStyle = BARK.l;
+  c.fillRect(x + 2, y0, 2, h);
+  c.fillStyle = BARK.d;
+  c.fillRect(x + w - 4, y0, 2, h);
+  // трещинки коры
+  for (let y = y0 + 3; y < y1 - 3; y += 7) {
+    const k = Math.floor(hash(x * 0.37 + y) * (w - 8));
+    c.fillRect(x + 4 + k, y, 1, 4);
+  }
+  // веточки с хвоей (подальше от зазора, только у верхнего ствола)
+  if (capAtBottom) {
+    for (let y = y1 - 30, side = 0; y > y0 + 6; y -= 26, side ^= 1) {
+      // сучок торчит на 5 px, на конце — пучок хвои
+      const bx = side ? x + w : x - 5;
+      c.fillStyle = BARK.o;
+      c.fillRect(bx, y, 5, 3);
+      c.fillStyle = BARK.l;
+      c.fillRect(bx, y + 1, 5, 1);
+      const nx = side ? bx + 2 : bx - 3;
+      c.fillStyle = BARK.o;
+      c.fillRect(nx - 1, y - 4, 8, 5);
+      c.fillStyle = BARK.n;
+      c.fillRect(nx, y - 3, 6, 3);
+      c.fillStyle = BARK.nl;
+      c.fillRect(nx + 1, y - 3, 3, 1);
+    }
+  }
+  if (capAtBottom) {
+    // обломанный конец: зубцы
+    c.fillStyle = BARK.o;
+    c.fillRect(x, y1 - 3, w, 3);
+    c.fillStyle = BARK.cut;
+    for (let i = 1; i < w - 1; i++) {
+      const tooth = (i * 5) % 7 < 3 ? 2 : 0;
+      c.fillRect(x + i, y1 - 3, 1, 1 + tooth % 3);
+    }
+    c.fillStyle = BARK.o;
+    for (let i = 1; i < w - 1; i++) if ((i * 5) % 7 < 3) c.fillRect(x + i, y1, 1, 1);
+  } else {
+    // срез пня с кольцами
+    c.fillStyle = BARK.o;
+    c.fillRect(x - 2, y0, w + 4, 6);
+    c.fillStyle = BARK.cut;
+    c.fillRect(x - 1, y0 + 1, w + 2, 3);
+    c.fillStyle = BARK.ring;
+    c.fillRect(x + 3, y0 + 2, w - 6, 1);
+    c.fillStyle = BARK.d;
+    c.fillRect(x + (w >> 1) - 1, y0 + 2, 2, 1);
+    c.fillStyle = BARK.b;
+    c.fillRect(x - 1, y0 + 4, w + 2, 1);
+  }
+}
+
+function drawPostThemed(theme, c, x, w, y0, y1, capAtBottom) {
+  if (theme === 'forest') drawTrunk(c, x, w, y0, y1, capAtBottom);
+  else drawPost(c, x, w, y0, y1, capAtBottom);
+}
+
+// Лес: бревнышко со мхом (вместо тюка сена)
+function drawMossLog(c, x, y, w, h) {
+  c.fillStyle = PAL.outline;
+  c.fillRect(x, y, w, h);
+  c.fillStyle = PAL.log;
+  c.fillRect(x + 1, y + 1, w - 2, h - 2);
+  c.fillStyle = PAL.logDark;
+  for (let yy = y + 5; yy < y + h - 1; yy += 5) c.fillRect(x + 3, yy, w - 6, 1);
+  c.fillStyle = BARK.cut;
+  c.fillRect(x + 1, y + 1, 2, h - 2);
+  c.fillStyle = BARK.ring;
+  c.fillRect(x + 1, y + (h >> 1), 1, 1);
+  // мох сверху
+  c.fillStyle = '#4f9a3a';
+  c.fillRect(x + 1, y + 1, w - 2, 2);
+  c.fillStyle = '#7cc04f';
+  for (let i = 2; i < w - 2; i += 3) c.fillRect(x + i, y + 1, 1, 1);
+}
+
+function drawBale(c, x, y, w, h, theme) {
+  if (theme === 'forest') return drawMossLog(c, x, y, w, h);
   c.fillStyle = PAL.outline;
   c.fillRect(x, y, w, h);
   c.fillStyle = PAL.hay;
@@ -106,6 +193,19 @@ function drawBee(c, x, y, t) {
   c.fillRect(x - 3, y - 1, 1, 1);
 }
 
+// маленький мухомор, стоит на (x, y) — y это верх поверхности
+function drawMushroom(c, x, y) {
+  c.fillStyle = PAL.outline;
+  c.fillRect(x - 3, y - 6, 7, 4);
+  c.fillRect(x - 1, y - 3, 3, 3);
+  c.fillStyle = '#e63946';
+  c.fillRect(x - 2, y - 5, 5, 2);
+  c.fillStyle = '#ffffff';
+  c.fillRect(x - 1, y - 5, 1, 1);
+  c.fillRect(x + 1, y - 4, 1, 1);
+  c.fillRect(x, y - 2, 1, 2);
+}
+
 // ---------- 1. Забор-столбы (верхний + нижний, зазор между ними) ----------
 export class Pipe {
   constructor(x, w, top, bot) {
@@ -119,8 +219,8 @@ export class Pipe {
   }
   draw(c, cx) {
     const sx = this.x - cx;
-    drawPost(c, sx, this.w, -2, Math.round(this.top), true);
-    drawPost(c, sx, this.w, Math.round(this.bot), GROUND_Y, false);
+    drawPostThemed(this.theme, c, sx, this.w, -2, Math.round(this.top), true);
+    drawPostThemed(this.theme, c, sx, this.w, Math.round(this.bot), GROUND_Y, false);
   }
 }
 
@@ -147,14 +247,16 @@ export class Bale {
     const cc = Math.round(this.center(t));
     if (!this.gate) {
       const top = cc - (this.h >> 1);
-      c.fillStyle = PAL.rope;
+      c.fillStyle = this.theme === 'forest' ? '#4f9a3a' : PAL.rope; // в лесу висит на лиане
       c.fillRect(sx + (this.w >> 1), 0, 1, top);
-      drawBale(c, sx, top, this.w, this.h);
+      drawBale(c, sx, top, this.w, this.h, this.theme);
+      if (this.theme === 'forest') drawMushroom(c, sx + this.w - 6, top);
       return;
     }
     const top = cc - (this.gap >> 1), bot = cc + (this.gap >> 1);
-    for (let y = top - 16; y > -16; y -= 16) drawBale(c, sx, y, this.w, 16);
-    for (let y = bot; y < GROUND_Y; y += 16) drawBale(c, sx, y, this.w, 16);
+    for (let y = top - 16; y > -16; y -= 16) drawBale(c, sx, y, this.w, 16, this.theme);
+    for (let y = bot; y < GROUND_Y; y += 16) drawBale(c, sx, y, this.w, 16, this.theme);
+    if (this.theme === 'forest') drawMushroom(c, sx + 5, bot);
   }
 }
 
@@ -187,7 +289,7 @@ export class Swing {
     pixelLine(c, px - 12, this.py, x - 12, y - 3);
     pixelLine(c, px + 12, this.py, x + 12, y - 3);
     drawLog(c, x - this.lw / 2, y - this.lh / 2, this.lw, this.lh);
-    if (this.post) drawPost(c, this.post.x - cx, this.post.w, Math.round(this.post.top), GROUND_Y, false);
+    if (this.post) drawPostThemed(this.theme, c, this.post.x - cx, this.post.w, Math.round(this.post.top), GROUND_Y, false);
   }
 }
 

@@ -1,3 +1,5 @@
+import { WORLD } from './config.js';
+
 // Скорость и пройденное расстояние — функции только от времени забега.
 // Поэтому в соревновании все в один момент находятся в одной точке трассы.
 
@@ -13,4 +15,10 @@ export function distAt(t, w) {
 
 export function speedAtDist(x, w) {
   return Math.min(w.speedMax, Math.sqrt(w.speedStart * w.speedStart + 2 * w.speedAccel * Math.max(0, x)));
+}
+
+// Какой мир на участке трассы (номер участка i = floor(x / WORLD.every))
+export function worldAt(i) {
+  const n = WORLD.order.length;
+  return WORLD.order[((i % n) + n) % n];
 }
