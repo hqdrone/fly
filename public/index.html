@@ -31,6 +31,7 @@
           <div class="go">
             <button class="btn big" id="btn-solo" data-primary>Один</button>
             <button class="btn big blue" id="btn-race" hidden>Со всеми</button>
+            <button class="btn orange" id="btn-levels">⭐ Уровни</button>
             <button class="btn small" id="btn-kids">🐣 Малыш</button>
             <button class="btn small" id="btn-records">🏆 Рекорды</button>
             <button class="btn small" id="btn-install" hidden>📲 На рабочий стол</button>
@@ -79,6 +80,31 @@
         <div class="btn-row">
           <button class="btn" id="results-menu">Меню</button>
           <button class="btn big" id="results-again" data-primary>Ещё забег</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Уровни: выбор -->
+    <section class="screen dim" id="scr-levels">
+      <div class="panel wide">
+        <h2>Уровни</h2>
+        <div class="levels" id="levels-grid"></div>
+        <div class="btn-row">
+          <button class="btn" id="levels-back" data-primary>Меню</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Уровень: итог -->
+    <section class="screen dim" id="scr-level-over">
+      <div class="panel center">
+        <h2 id="lvl-title">Финиш!</h2>
+        <div class="stars" id="lvl-stars"></div>
+        <div class="info" id="lvl-info"></div>
+        <div class="btn-row">
+          <button class="btn" id="lvl-menu">Уровни</button>
+          <button class="btn" id="lvl-again">Ещё раз</button>
+          <button class="btn big" id="lvl-next">Дальше</button>
         </div>
       </div>
     </section>

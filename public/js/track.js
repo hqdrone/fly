@@ -11,9 +11,12 @@ const MID_Y = (CEIL_Y + GROUND_Y) / 2;
 
 export class Track {
   // race: true — соревнование (там нет замедления: скорость у всех общая)
-  constructor(seed, profile, { race = false } = {}) {
+  // worldOffset — с какого мира начинается трасса (уровни), endX — финиш: дальше препятствий нет
+  constructor(seed, profile, { race = false, worldOffset = 0, endX = Infinity } = {}) {
     this.rng = new RNG(seed);
     this.race = race;
+    this.worldOffset = worldOffset;
+    this.endX = endX;
     this.p = profile;
     this.obstacles = [];
     this.coins = [];
@@ -78,14 +81,19 @@ export class Track {
 
   generate() {
     const x = Math.round(this.genX);
+    if (x > this.endX - 220) {
+      this.genX = Infinity; // у финиша — чистое небо
+      return;
+    }
     const d = this.difficulty(x);
-    const type = this.pickType(x);
+    let type = this.pickType(x);
+    if (type === 'cave' && x + 800 > this.endX) type = 'pipe'; // длинная пещера не должна заходить за финиш
     this.seen.add(type);
     this.last = type;
     const n0 = this.obstacles.length;
     const end = GENERATORS[type].call(this, x, d);
     // препятствие рисуется в стиле мира, в котором стоит (деревня, лес…)
-    const theme = worldAt(Math.floor(x / WORLD.every));
+    const theme = worldAt(Math.floor(x / WORLD.every) + this.worldOffset);
     for (let i = n0; i < this.obstacles.length; i++) this.obstacles[i].theme = theme;
     const space = this.spacing(d);
     if (x >= LIVES.heartsFrom && this.rng.chance(this.p.heartChance)) {

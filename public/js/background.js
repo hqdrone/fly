@@ -804,6 +804,7 @@ export function createWorld(name = 'village') {
 export class WorldTour {
   constructor() {
     this.cache = {};
+    this.offset = 0; // уровни начинаются в своём мире
   }
   get(name) {
     return (this.cache[name] ||= createWorld(name));
@@ -813,7 +814,7 @@ export class WorldTour {
     const x = cx + W / 2;
     const i = Math.floor(x / WORLD.every);
     const a = i > 0 ? Math.min(1, (x - i * WORLD.every) / WORLD.fade) : 1;
-    return [worldAt(i - 1), worldAt(i), a];
+    return [worldAt(i - 1 + this.offset), worldAt(i + this.offset), a];
   }
   name(cx, W) {
     return this.mix(cx, W)[1];

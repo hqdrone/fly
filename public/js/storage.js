@@ -3,7 +3,7 @@ const KEY = 'fly.v1';
 
 export class Storage {
   constructor() {
-    this.d = { name: 'ПАП', color: 0, muted: false, best: 0, bestKids: 0, kids: false, coins: 0 };
+    this.d = { name: 'ПАП', color: 0, muted: false, best: 0, bestKids: 0, kids: false, coins: 0, levels: {} };
     try {
       Object.assign(this.d, JSON.parse(localStorage.getItem(KEY) || '{}'));
     } catch {
@@ -28,6 +28,17 @@ export class Storage {
   // рекорд детского режима хранится отдельно
   get best() { return this.d.kids ? this.d.bestKids : this.d.best; }
   get coins() { return this.d.coins; }
+
+  // звёзды уровней: { номер: 0..3 }, хранится лучшее
+  levelStars(i) { return this.d.levels?.[i] || 0; }
+  setLevelStars(i, stars) {
+    this.d.levels ||= {};
+    if (stars > this.levelStars(i)) {
+      this.d.levels[i] = stars;
+      this.save();
+    }
+  }
+  levelOpen(i) { return i === 0 || this.levelStars(i - 1) > 0; }
 
   submitBest(meters) {
     const key = this.d.kids ? 'bestKids' : 'best';

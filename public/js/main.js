@@ -3,6 +3,7 @@ import { Game } from './game.js';
 import { UI } from './ui.js';
 import { Net } from './net.js';
 import { Sfx } from './audio.js';
+import { LEVELS } from './config.js';
 import { Storage, probeServer, fetchRecords, submitScore } from './storage.js';
 
 const storage = new Storage();
@@ -17,6 +18,7 @@ let net = null;
 let myId = null;
 let players = [];
 let recordsBack = 'scr-menu';
+let levelNo = 0; // текущий уровень
 
 ui.setSound(storage.muted);
 ui.setKids(storage.kids);
@@ -83,6 +85,24 @@ ui.on('solo', () => {
   game.startSolo();
 });
 
+// ---------- уровни ----------
+function playLevel(n) {
+  levelNo = n;
+  audio.unlock();
+  enterFullscreen();
+  leaveRoom();
+  ui.hide();
+  game.startLevel(n);
+}
+ui.on('levels', () => {
+  leaveRoom();
+  if (game.mode !== 'attract') game.startAttract();
+  ui.showLevels(storage);
+});
+ui.on('level', (n) => playLevel(n));
+ui.on('level-again', () => playLevel(levelNo));
+ui.on('level-next', () => playLevel(Math.min(LEVELS.length - 1, levelNo + 1)));
+
 ui.on('race', () => {
   audio.unlock();
   enterFullscreen();
@@ -128,6 +148,13 @@ game.hooks.onSoloOver = (res) => {
   storage.addCoins(res.coins);
   ui.showOver(res);
   if (server && res.meters > 0) submitScore(storage.name, res.meters, storage.kids);
+};
+
+game.hooks.onLevelOver = (res) => {
+  storage.addCoins(res.coins);
+  storage.setLevelStars(res.level, res.stars);
+  const hasNext = res.level + 1 < LEVELS.length && storage.levelOpen(res.level + 1);
+  ui.showLevelOver(res, hasNext);
 };
 
 game.hooks.onPos = (t, y, vy, lives) => {

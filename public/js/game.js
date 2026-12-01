@@ -7,7 +7,7 @@
 //   play      — полёт
 //   dead      — одиночная игра: упали, скоро покажем «Ещё раз»
 //   spectate  — соревнование: выбыл (или подключился посреди забега), смотрим остальных
-import { VIEW, BIRD_X, BIRD_R, SIM_STEP, DIFFICULTY, SEND_RATE, REMOTE_DELAY, GROUND_Y, PHYSICS, LIVES, BONUS, WORLD } from './config.js';
+import { VIEW, BIRD_X, BIRD_R, SIM_STEP, DIFFICULTY, SEND_RATE, REMOTE_DELAY, GROUND_Y, PHYSICS, LIVES, BONUS, WORLD, LEVELS } from './config.js';
 import { distAt, worldAt } from './world.js';
 import { Track } from './track.js';
 import { Bird } from './bird.js';
@@ -111,12 +111,21 @@ export class Game {
     this.sentLives = this.lives;
     this.shield = false; // щит: следующий удар не отнимает сердечко
     this.bonus = Object.fromEntries(TIMED.map((k) => [k, 0])); // сколько секунд осталось
-    this.worldIdx = 0; // на каком участке трассы птичка (для надписи «ЛЕС!» и гравитации)
+    this.worldIdx = this.worldOffset || 0; // на каком участке трассы птичка (для надписи «ЛЕС!» и гравитации)
+    this.hurts = 0; // сколько сердечек потеряно (для звезды уровня)
     this.pranked = Object.fromEntries(PRANKS.map((k) => [k, 0])); // пакости, присланные соперниками
   }
 
   // ---------- запуск режимов ----------
+  // мир, с которого начинается трасса (у уровней — свой)
+  setWorldOffset(n) {
+    this.worldOffset = n;
+    this.world.offset = n;
+  }
+
   startAttract() {
+    this.level = null;
+    this.setWorldOffset(0);
     this.reset();
     this.isRace = false;
     this.race = null;
@@ -126,6 +135,8 @@ export class Game {
 
   startSolo() {
     this.profile = this.storage.kids ? DIFFICULTY.kids : DIFFICULTY.normal;
+    this.level = null;
+    this.setWorldOffset(0);
     this.reset();
     this.isRace = false;
     this.race = null;
@@ -134,10 +145,30 @@ export class Game {
     this.mode = 'ready';
   }
 
+  // Уровень n (0…9): постоянная трасса, финиш, звёзды
+  startLevel(n) {
+    const L = LEVELS[n];
+    this.profile = this.storage.kids ? DIFFICULTY.kids : DIFFICULTY.normal;
+    this.setWorldOffset(L.world);
+    this.reset();
+    this.isRace = false;
+    this.race = null;
+    const finishX = L.meters * this.profile.world.pxPerMeter + BIRD_X;
+    this.level = { n, meters: L.meters, finishX };
+    this.track = new Track(L.seed, this.profile, { worldOffset: L.world, endX: finishX });
+    this.track.ensure(finishX + 400);
+    this.level.total = this.track.coins.filter((c) => c.kind === 'coin' && c.x < finishX).length;
+    this.bestAtStart = 0;
+    this.worldIdx = -1; // на старте покажем название мира («КОСМОС!»)
+    this.mode = 'ready';
+  }
+
   // participants: [{id,name,color,alive,meters}], startIn — мс до старта (может быть < 0)
   // kids — детский профиль выбрал тот, кто нажал «Старт!» (у всех одна трасса)
   startRace({ seed, kids = false, startIn, participants, myId, rtt = 0 }) {
     this.profile = kids ? DIFFICULTY.kids : DIFFICULTY.normal;
+    this.level = null;
+    this.setWorldOffset(0);
     this.reset();
     this.isRace = true;
     this.track = new Track(seed, this.profile, { race: true });
@@ -273,13 +304,28 @@ export class Game {
         this.simulate(dt, now);
         break;
 
+      case 'finish':
+        // птичка спокойно летит дальше, мир едет, потом — экран со звёздами
+        this.t += dt;
+        this.camX = distAt(this.t, this.profile.world);
+        b.y += (80 - b.y) * Math.min(1, dt * 2);
+        b.vy = 0;
+        b.animate(dt, true);
+        this.finishTimer += dt;
+        if (this.finishTimer > 1.6 && !this.overShown) {
+          this.overShown = true;
+          this.hooks.onLevelOver?.(this.result);
+        }
+        break;
+
       case 'dead':
         b.fall(dt);
         b.animate(dt, false);
         this.deadTimer += dt;
         if (this.deadTimer > 0.9 && !this.overShown) {
           this.overShown = true;
-          this.hooks.onSoloOver?.(this.result);
+          if (this.level) this.hooks.onLevelOver?.(this.result);
+          else this.hooks.onSoloOver?.(this.result);
         }
         break;
     }
@@ -353,7 +399,7 @@ export class Game {
     let ay = 0;
     for (const o of tr.obstacles) if (o.force) ay += o.force(bx, b.y, this.t);
     if (this.pranked.wind > 0) ay += BONUS.windForce;
-    const wi = Math.floor(bx / WORLD.every);
+    const wi = Math.floor(bx / WORLD.every) + this.worldOffset;
     const wname = worldAt(wi);
     if (wi !== this.worldIdx) {
       this.worldIdx = wi;
@@ -415,6 +461,11 @@ export class Game {
       this.audio.heart();
     }
 
+    if (this.level && this.meters() >= this.level.meters) {
+      this.finishLevel();
+      return;
+    }
+
     if (!this.isRace && !this.recordShown && this.bestAtStart > 0 && this.meters() > this.bestAtStart) {
       this.recordShown = true;
       this.bigText('NEW RECORD!', '#ffd23f', 24, 1.6);
@@ -449,6 +500,7 @@ export class Game {
       this.audio.pop();
       return false;
     }
+    this.hurts++;
     this.lives--;
     if (this.lives <= 0) {
       this.die();
@@ -461,6 +513,24 @@ export class Game {
     this.audio.hurt();
     if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40);
     return false;
+  }
+
+  // Долетели до финишной ленты
+  finishLevel() {
+    const L = this.level;
+    const half = this.coins * 2 >= L.total;
+    const clean = this.hurts === 0;
+    this.result = {
+      level: L.n, finished: true, meters: L.meters, goal: L.meters,
+      coins: this.coins, total: L.total, half, clean,
+      stars: 1 + (half ? 1 : 0) + (clean ? 1 : 0),
+    };
+    this.mode = 'finish';
+    this.finishTimer = 0;
+    this.overShown = false;
+    this.bigText('ФИНИШ!', '#ffd23f', 32, 1.6);
+    this.audio.record();
+    for (let i = 0; i < 6; i++) this.particles.sparkle(this.camX + BIRD_X + 10 + i * 6, 30 + i * 22);
   }
 
   gainHeart() {
@@ -488,6 +558,12 @@ export class Game {
         me.meters = meters;
       }
       this.hooks.onDead?.(meters, this.coins);
+    } else if (this.level) {
+      this.mode = 'dead';
+      this.deadTimer = 0;
+      this.overShown = false;
+      const L = this.level;
+      this.result = { level: L.n, finished: false, meters, goal: L.meters, coins: this.coins, total: L.total, stars: 0 };
     } else {
       this.mode = 'dead';
       this.deadTimer = 0;
@@ -530,6 +606,7 @@ export class Game {
         if (o.x1 >= cx - 10 && o.x0 <= cx + W + 10) o.draw(c, cx, this.t, W, this.camX);
       }
     }
+    if (this.level) this.drawFinish(c, cx);
     this.world.drawGround(c, cx, W);
     if (this.track) {
       for (const coin of this.track.coins) {
@@ -583,6 +660,28 @@ export class Game {
     this.drawHUD(c);
   }
 
+  // финишная лента: клетчатая полоса от земли до неба и флажок
+  drawFinish(c, cx) {
+    const x = Math.round(this.level.finishX - cx) + 4;
+    if (x < -12 || x > this.W + 12) return;
+    c.fillStyle = PAL.outline;
+    c.fillRect(x - 1, 0, 8, GROUND_Y);
+    for (let y = 0; y < GROUND_Y; y += 3) {
+      for (let k = 0; k < 2; k++) {
+        c.fillStyle = ((y / 3 + k) & 1) ? '#ffffff' : '#2b1d14';
+        c.fillRect(x + k * 3, y, 3, 3);
+      }
+    }
+    // флажок наверху
+    const wave = Math.floor(this.clock * 6) & 1;
+    c.fillStyle = PAL.outline;
+    c.fillRect(x + 6, 6, 14, 10 + wave);
+    c.fillStyle = '#e63946';
+    c.fillRect(x + 7, 7, 12, 8 + wave);
+    c.fillStyle = '#ffffff';
+    c.fillRect(x + 9, 9, 3, 1);
+  }
+
   drawRemotes(c, cx) {
     const rt = this.t - REMOTE_DELAY;
     for (const r of this.remote.values()) {
@@ -605,11 +704,25 @@ export class Game {
     if (this.mode === 'attract') return;
 
     if (this.mode === 'ready') {
-      if (this.bestAtStart > 0) drawText(c, `РЕКОРД ${this.bestAtStart} м`, W / 2, 6, 10, '#ffd23f');
+      if (this.level) drawText(c, `УРОВЕНЬ ${this.level.n + 1} · ${this.level.meters} м`, W / 2, 6, 10, '#ffd23f');
+      else if (this.bestAtStart > 0) drawText(c, `РЕКОРД ${this.bestAtStart} м`, W / 2, 6, 10, '#ffd23f');
       if (Math.floor(this.clock * 2.5) % 2 === 0) drawText(c, 'ДЕРЖИ ПАЛЕЦ — ЛЕТИ ВВЕРХ!', W / 2, 128, 12, '#ffffff');
       this.drawFinger(c, W / 2, 104);
     } else {
-      drawText(c, `${this.meters()} м`, W / 2, 3, 16, '#ffffff');
+      if (this.level) {
+        // уровень: «120 / 300 м» и полоска до финиша
+        const m = Math.min(this.meters(), this.level.meters);
+        drawText(c, `${m} / ${this.level.meters} м`, W / 2, 3, 14, '#ffffff');
+        const bw = 60, bx = Math.round(W / 2 - bw / 2);
+        c.fillStyle = PAL.outline;
+        c.fillRect(bx - 1, 20, bw + 2, 4);
+        c.fillStyle = '#5a4a3a';
+        c.fillRect(bx, 21, bw, 2);
+        c.fillStyle = '#6cd04a';
+        c.fillRect(bx, 21, Math.round((bw * m) / this.level.meters), 2);
+      } else {
+        drawText(c, `${this.meters()} м`, W / 2, 3, 16, '#ffffff');
+      }
       this.drawLives(c);
       this.drawBonuses(c);
     }

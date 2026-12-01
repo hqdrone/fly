@@ -1,10 +1,12 @@
 // HTML-экраны поверх канваса: меню, лобби, «Ещё раз», итоги, рекорды.
 import { BIRD_COLORS } from './gfx.js';
+import { LEVELS } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 const LETTERS = 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ';
 const PRESETS = ['ПАП', 'МАМ', 'СЫН', 'ДОЧ'];
 const MEDALS = ['🥇', '🥈', '🥉'];
+const WORLD_ICONS = ['🏡', '🌲', '❄️', '🌃', '🚀']; // по номеру мира
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 const dot = (color) => `<span class="dot" style="background:${BIRD_COLORS[color] || '#fff'}"></span>`;
@@ -47,6 +49,15 @@ export class UI {
     click('btn-race', 'race');
     click('btn-records', 'records');
     click('btn-kids', 'kids');
+    click('btn-levels', 'levels');
+    click('levels-back', 'menu');
+    click('lvl-menu', 'levels');
+    click('lvl-again', 'level-again');
+    click('lvl-next', 'level-next');
+    $('levels-grid').addEventListener('click', (e) => {
+      const b = e.target.closest('.lvl');
+      if (b && !b.classList.contains('locked')) this.emit('level', Number(b.dataset.i));
+    });
     click('over-again', 'solo');
     click('over-menu', 'menu');
     click('lobby-start', 'start');
@@ -164,6 +175,35 @@ export class UI {
     $('over-record').hidden = !res.newRecord;
     $('over-info').innerHTML = `Рекорд: <b>${res.best} м</b> · Монетки: <b>${res.coins}</b>`;
     this.show('scr-over');
+  }
+
+  // ---------- уровни ----------
+  showLevels(storage) {
+    $('levels-grid').innerHTML = LEVELS.map((L, i) => {
+      const open = storage.levelOpen(i);
+      const s = storage.levelStars(i);
+      const stars = open ? '★'.repeat(s) + '☆'.repeat(3 - s) : '🔒';
+      return `<button class="lvl${open ? '' : ' locked'}" data-i="${i}"><span>${i + 1}</span><span class="w">${WORLD_ICONS[L.world] || ''}</span><span class="st">${stars}</span></button>`;
+    }).join('');
+    this.show('scr-levels');
+  }
+
+  // res: { level, finished, stars, meters, goal, coins, total, half, clean }; hasNext — открыт ли следующий
+  showLevelOver(res, hasNext) {
+    $('lvl-title').textContent = res.finished ? `Уровень ${res.level + 1} пройден!` : 'Не долетел…';
+    $('lvl-stars').innerHTML = [0, 1, 2]
+      .map((i) => `<span class="${i < res.stars ? '' : 'off'}" style="animation-delay:${0.15 + i * 0.25}s">⭐</span>`)
+      .join('');
+    $('lvl-info').innerHTML = res.finished
+      ? `Монетки: <b>${res.coins} из ${res.total}</b>${res.half ? ' ✓' : ''} · Сердечки: <b>${res.clean ? 'все целы ✓' : 'терял'}</b>`
+      : `Пролетел <b>${res.meters} из ${res.goal} м</b>. Попробуй ещё!`;
+    const next = $('lvl-next'), again = $('lvl-again');
+    next.hidden = !(res.finished && hasNext);
+    // главная кнопка (пробел/Enter): «Дальше», если можно, иначе «Ещё раз»
+    next.toggleAttribute('data-primary', !next.hidden);
+    again.toggleAttribute('data-primary', next.hidden);
+    again.classList.toggle('big', next.hidden);
+    this.show('scr-level-over');
   }
 
   // ---------- соревнование: итоги ----------

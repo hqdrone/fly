@@ -88,5 +88,12 @@ export const WORLD = {
   physics: { space: { gravity: 0.6, lift: 0.8, maxDown: 0.6 } },
 };
 
+// Уровни: своя постоянная трасса (seed), длина и мир. По 2 уровня на мир, второй — длиннее.
+export const LEVELS = Array.from({ length: 10 }, (_, i) => ({
+  seed: 4242 + i * 977,
+  meters: 200 + (i % 2) * 100 + Math.floor(i / 2) * 40, // 200…460 м — весь уровень в одном мире
+  world: Math.floor(i / 2), // номер мира в WORLD.order
+}));
+
 export const SEND_RATE = 15; // сколько раз в секунду отправлять позицию
 export const REMOTE_DELAY = 0.12; // задержка отрисовки чужих птичек для плавной интерполяции, сек
