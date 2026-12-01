@@ -658,7 +658,143 @@ class NightCity extends VillageSummer {
   }
 }
 
-export const WORLDS = { village: VillageSummer, forest: Forest, winter: Winter, city: NightCity };
+// ---------- Космос: звёзды, туманность, планеты, астероиды, лунный грунт ----------
+class Space extends NightCity {
+  makeSky() {
+    const W = VIEW.W_MAX, H = VIEW.H;
+    const cv = makeCanvas(W, H);
+    const c = cv.getContext('2d');
+    const cols = ['#07061a', '#0b0a24', '#100e2e', '#151238', '#1a1642', '#201a4b', '#261e54', '#2c225c'];
+    const band = 20;
+    for (let y = 0; y < H; y++) {
+      const i = Math.min(cols.length - 1, Math.floor(y / band));
+      c.fillStyle = cols[i];
+      c.fillRect(0, y, W, 1);
+    }
+    const r = mulberry32(83);
+    // туманность
+    for (let k = 0; k < 40; k++) {
+      c.globalAlpha = 0.03;
+      c.fillStyle = k % 2 ? '#ff5fd2' : '#7f5fff';
+      fillCircle(c, 60 + Math.floor(r() * 220), 40 + Math.floor(r() * 50), 10 + Math.floor(r() * 18));
+    }
+    c.globalAlpha = 1;
+    for (let k = 0; k < 140; k++) {
+      c.fillStyle = r() < 0.6 ? '#c9d0ff' : r() < 0.5 ? '#fff3c4' : '#ffc2e6';
+      c.fillRect(Math.floor(r() * W), Math.floor(r() * H), 1, 1);
+    }
+    return cv;
+  }
+
+  makeHills() {
+    // дальний слой: планеты
+    const TW = 384, H = VIEW.H;
+    const cv = makeCanvas(TW, H);
+    const c = cv.getContext('2d');
+    // планета с кольцом: задняя половина кольца, планета, передняя половина
+    const px = 110, py = 58;
+    const ring = (front) => {
+      for (let k = 0; k < 160; k++) {
+        const a = (k / 160) * TAU;
+        if ((Math.sin(a) > 0) !== front) continue;
+        c.fillStyle = Math.sin(a) > 0 ? '#f0d8a8' : '#b89a70';
+        c.fillRect(Math.round(px + Math.cos(a) * 30), Math.round(py + Math.sin(a) * 7), 2, 1);
+      }
+    };
+    ring(false);
+    c.fillStyle = '#c87a3a';
+    fillCircle(c, px, py, 18);
+    c.fillStyle = '#e09a55';
+    fillCircle(c, px - 3, py - 3, 14);
+    c.fillStyle = '#b0652a';
+    c.fillRect(px - 17, py + 4, 34, 2);
+    c.fillRect(px - 15, py - 6, 30, 1);
+    ring(true);
+    // маленькая голубая планета
+    c.fillStyle = '#2f7fd0';
+    fillCircle(c, 300, 30, 8);
+    c.fillStyle = '#5fd0a0';
+    c.fillRect(296, 26, 5, 3);
+    c.fillRect(301, 32, 4, 2);
+    c.fillStyle = '#7fb0ff';
+    c.fillRect(295, 24, 2, 1);
+    return cv;
+  }
+
+  makeMid() {
+    // ближний слой: парящие камешки и лунный горизонт
+    const TW = 320, H = VIEW.H;
+    const cv = makeCanvas(TW, H);
+    const c = cv.getContext('2d');
+    const r = mulberry32(89);
+    for (let k = 0; k < 9; k++) {
+      const x = Math.floor(r() * TW), y = 20 + Math.floor(r() * 90), s = 2 + Math.floor(r() * 4);
+      for (const off of [-TW, 0, TW]) {
+        c.fillStyle = '#120f22';
+        fillCircle(c, x + off, y, s + 1);
+        c.fillStyle = '#5a546a';
+        fillCircle(c, x + off, y, s);
+        c.fillStyle = '#7a7490';
+        c.fillRect(x + off - s + 1, y - s + 1, s, 1);
+      }
+    }
+    const P = TAU / TW;
+    const my = (x) => Math.round(146 + 4 * Math.sin(P * 2 * x + 1) + 2 * Math.sin(P * 6 * x));
+    for (let x = 0; x < TW; x++) {
+      const y = my(x);
+      c.fillStyle = '#6b6880';
+      c.fillRect(x, y, 1, H - y);
+      c.fillStyle = '#9a97b0';
+      c.fillRect(x, y, 1, 1);
+    }
+    for (let k = 0; k < 8; k++) {
+      const x = Math.floor(r() * TW), y = my(x) + 6 + Math.floor(r() * 8), s = 2 + Math.floor(r() * 3);
+      c.fillStyle = '#55526a';
+      c.fillRect(x - s, y - 1, s * 2, 2);
+      c.fillStyle = '#9a97b0';
+      c.fillRect(x - s, y + 1, s * 2, 1);
+    }
+    return cv;
+  }
+
+  makeGround() {
+    const TW = 32, h = VIEW.H - GROUND_Y;
+    const cv = makeCanvas(TW, h);
+    const c = cv.getContext('2d');
+    c.fillStyle = '#7a7790';
+    c.fillRect(0, 0, TW, h);
+    c.fillStyle = '#b8b5c8';
+    c.fillRect(0, 0, TW, 2);
+    c.fillStyle = '#5a576e';
+    c.fillRect(0, 2, TW, 1);
+    // кратеры
+    c.fillStyle = '#5a576e';
+    c.fillRect(5, 6, 6, 2);
+    c.fillRect(20, 11, 4, 2);
+    c.fillStyle = '#a19eb5';
+    c.fillRect(5, 8, 6, 1);
+    c.fillRect(20, 13, 4, 1);
+    return cv;
+  }
+
+  drawBack(c, cx, W, time) {
+    super.drawBack(c, cx, W, time);
+    // падающая звезда раз в несколько секунд
+    const p = (time % 6) / 0.6;
+    if (p < 1) {
+      const sx = Math.round(W * 0.8 - p * 90), sy = Math.round(12 + p * 30);
+      c.fillStyle = '#ffffff';
+      c.fillRect(sx, sy, 2, 1);
+      c.globalAlpha = 0.5;
+      c.fillRect(sx + 2, sy - 1, 4, 1);
+      c.globalAlpha = 0.25;
+      c.fillRect(sx + 6, sy - 2, 5, 1);
+      c.globalAlpha = 1;
+    }
+  }
+}
+
+export const WORLDS = { village: VillageSummer, forest: Forest, winter: Winter, city: NightCity, space: Space };
 
 export function createWorld(name = 'village') {
   return new (WORLDS[name] || VillageSummer)();

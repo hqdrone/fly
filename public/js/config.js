@@ -79,7 +79,14 @@ export const BONUS = {
 };
 
 // Миры: каждые every px мир меняется по кругу, fade — длина плавного перехода фона
-export const WORLD = { every: 5000, fade: 260, order: ['village', 'forest', 'winter', 'city'] };
+export const WORLD = {
+  every: 5000, fade: 260,
+  order: ['village', 'forest', 'winter', 'city', 'space'],
+  // надпись при влёте в мир
+  title: { village: 'ДЕРЕВНЯ', forest: 'ЛЕС!', winter: 'ЗИМА!', city: 'НОЧНОЙ ГОРОД!', space: 'КОСМОС!' },
+  // слабая гравитация: множители для тяжести и тяги пальца (зависит только от места на трассе)
+  physics: { space: { gravity: 0.6, lift: 0.8, maxDown: 0.6 } },
+};
 
 export const SEND_RATE = 15; // сколько раз в секунду отправлять позицию
 export const REMOTE_DELAY = 0.12; // задержка отрисовки чужих птичек для плавной интерполяции, сек

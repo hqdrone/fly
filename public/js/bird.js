@@ -32,12 +32,14 @@ export class Bird {
   }
 
   // Шаг физики. Возвращает true, если коснулись земли.
-  step(dt, held, extraAy = 0) {
+  // mod — множители мира (космос: слабая гравитация), например { gravity: 0.6, lift: 0.8, maxDown: 0.6 }
+  step(dt, held, extraAy = 0, mod = null) {
     const P = PHYSICS;
+    const g = P.gravity * (mod?.gravity ?? 1), lift = P.lift * (mod?.lift ?? 1);
     // тяга плавно догоняет палец — никаких рывков
     this.thrust += ((held ? 1 : 0) - this.thrust) * Math.min(1, dt * P.response);
-    const ay = P.gravity + (-P.lift - P.gravity) * this.thrust + extraAy;
-    this.vy = clamp(this.vy + ay * dt, -P.maxUp, P.maxDown);
+    const ay = g + (-lift - g) * this.thrust + extraAy;
+    this.vy = clamp(this.vy + ay * dt, -P.maxUp, P.maxDown * (mod?.maxDown ?? 1));
     this.y += this.vy * dt;
     if (this.y < CEIL_Y + BIRD_R) {
       this.y = CEIL_Y + BIRD_R;

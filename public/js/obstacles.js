@@ -245,8 +245,90 @@ function drawGirder(c, x, y, w, h) {
   for (let i = x + 4; i < x + w - 3; i += 6) c.fillRect(i, y + 3, 2, h - 5);
 }
 
+// Космос: колонна из астероидного камня с кратерами
+const ROCK = { o: '#120f22', b: '#6b6478', l: '#8d86a0', d: '#4a4458', crater: '#4a4458', craterL: '#a19bb3' };
+function crater(c, x, y, r) {
+  c.fillStyle = ROCK.craterL;
+  c.fillRect(x - r, y + r - 1, r * 2, 1);
+  c.fillStyle = ROCK.crater;
+  c.fillRect(x - r, y - r + 1, r * 2, r * 2 - 2);
+  c.fillRect(x - r + 1, y - r, r * 2 - 2, r * 2);
+}
+function drawRock(c, x, w, y0, y1, capAtBottom) {
+  const h = y1 - y0;
+  if (h <= 0) return;
+  c.fillStyle = ROCK.o;
+  c.fillRect(x, y0, w, h);
+  c.fillStyle = ROCK.b;
+  c.fillRect(x + 1, y0, w - 2, h);
+  c.fillStyle = ROCK.l;
+  c.fillRect(x + 1, y0, 3, h);
+  c.fillStyle = ROCK.d;
+  c.fillRect(x + w - 4, y0, 3, h);
+  for (let y = y0 + 6; y < y1 - 6; y += 13) {
+    const hh = hash(x * 0.53 + y);
+    crater(c, x + 5 + Math.floor(hh * (w - 12)), y, hh < 0.5 ? 2 : 3);
+  }
+  // неровный каменный край у зазора
+  const edge = capAtBottom ? y1 - 1 : y0;
+  for (let i = 0; i < w; i += 3) {
+    const bump = 1 + Math.floor(hash(x + i * 3.1) * 3);
+    c.fillStyle = ROCK.o;
+    c.fillRect(x + i, capAtBottom ? edge - bump - 1 : edge, 3, bump + 1);
+    c.fillStyle = capAtBottom ? ROCK.d : ROCK.l;
+    c.fillRect(x + i, capAtBottom ? edge - bump - 1 : edge + 1, 3, bump);
+  }
+}
+
+// Космос: астероид (вместо сена)
+function drawAsteroid(c, x, y, w, h) {
+  c.fillStyle = ROCK.o;
+  c.fillRect(x + 2, y, w - 4, h);
+  c.fillRect(x, y + 2, w, h - 4);
+  c.fillRect(x + 1, y + 1, w - 2, h - 2);
+  c.fillStyle = ROCK.b;
+  c.fillRect(x + 2, y + 1, w - 4, h - 2);
+  c.fillRect(x + 1, y + 2, w - 2, h - 4);
+  c.fillStyle = ROCK.l;
+  c.fillRect(x + 2, y + 1, w - 6, 2);
+  crater(c, x + (w >> 1) - 3, y + (h >> 1), 2);
+  crater(c, x + w - 6, y + h - 4, 1);
+}
+
+// Космос: солнечная панель (вместо бревна)
+function drawPanel(c, x, y, w, h) {
+  x = Math.round(x);
+  y = Math.round(y);
+  c.fillStyle = ROCK.o;
+  c.fillRect(x, y, w, h);
+  c.fillStyle = '#2f5fd0';
+  c.fillRect(x + 1, y + 1, w - 2, h - 2);
+  c.fillStyle = '#7fb0ff';
+  for (let i = x + 1; i < x + w - 1; i += 5) c.fillRect(i, y + 1, 1, h - 2);
+  c.fillRect(x + 1, y + (h >> 1), w - 2, 1);
+  c.fillStyle = '#d5dbe2';
+  c.fillRect(x + (w >> 1) - 2, y - 1, 4, h + 2);
+}
+
+// Космос: метеор с огненным хвостом (вместо пчелы)
+function drawMeteor(c, x, y, t) {
+  const f = Math.floor(t * 12) & 1;
+  c.fillStyle = '#ff8c1a';
+  c.fillRect(x + 3, y - 1, 5 + f, 3);
+  c.fillStyle = '#ffd23f';
+  c.fillRect(x + 3, y, 7 + f * 2, 1);
+  c.fillStyle = ROCK.o;
+  c.fillRect(x - 4, y - 2, 8, 5);
+  c.fillRect(x - 3, y - 3, 6, 7);
+  c.fillStyle = ROCK.b;
+  c.fillRect(x - 3, y - 2, 6, 5);
+  c.fillStyle = ROCK.l;
+  c.fillRect(x - 3, y - 2, 3, 1);
+}
+
 function drawPostThemed(theme, c, x, w, y0, y1, capAtBottom) {
-  if (theme === 'city') drawTower(c, x, w, y0, y1, capAtBottom);
+  if (theme === 'space') drawRock(c, x, w, y0, y1, capAtBottom);
+  else if (theme === 'city') drawTower(c, x, w, y0, y1, capAtBottom);
   else if (theme === 'winter') drawIce(c, x, w, y0, y1, capAtBottom);
   else if (theme === 'forest') drawTrunk(c, x, w, y0, y1, capAtBottom);
   else drawPost(c, x, w, y0, y1, capAtBottom);
@@ -288,6 +370,7 @@ function drawIceBlock(c, x, y, w, h) {
 }
 
 function drawBale(c, x, y, w, h, theme) {
+  if (theme === 'space') return drawAsteroid(c, x, y, w, h);
   if (theme === 'city') return drawNeonBox(c, x, y, w, h);
   if (theme === 'winter') return drawIceBlock(c, x, y, w, h);
   if (theme === 'forest') return drawMossLog(c, x, y, w, h);
@@ -394,8 +477,9 @@ export class Bale {
     const cc = Math.round(this.center(t));
     if (!this.gate) {
       const top = cc - (this.h >> 1);
-      c.fillStyle = this.theme === 'forest' ? '#4f9a3a' : PAL.rope; // в лесу висит на лиане
-      c.fillRect(sx + (this.w >> 1), 0, 1, top);
+      // в лесу висит на лиане, в космосе — просто парит
+      c.fillStyle = this.theme === 'forest' ? '#4f9a3a' : PAL.rope;
+      if (this.theme !== 'space') c.fillRect(sx + (this.w >> 1), 0, 1, top);
       drawBale(c, sx, top, this.w, this.h, this.theme);
       if (this.theme === 'forest') drawMushroom(c, sx + this.w - 6, top);
       return;
@@ -435,7 +519,8 @@ export class Swing {
     c.fillStyle = PAL.rope;
     pixelLine(c, px - 12, this.py, x - 12, y - 3);
     pixelLine(c, px + 12, this.py, x + 12, y - 3);
-    if (this.theme === 'city') drawGirder(c, x - this.lw / 2, y - this.lh / 2, this.lw, this.lh);
+    if (this.theme === 'space') drawPanel(c, x - this.lw / 2, y - this.lh / 2, this.lw, this.lh);
+    else if (this.theme === 'city') drawGirder(c, x - this.lw / 2, y - this.lh / 2, this.lw, this.lh);
     else drawLog(c, x - this.lw / 2, y - this.lh / 2, this.lw, this.lh);
     if (this.theme === 'winter') drawSnowTop(c, Math.round(x - this.lw / 2), Math.round(y - this.lh / 2), this.lw);
     if (this.post) drawPostThemed(this.theme, c, this.post.x - cx, this.post.w, Math.round(this.post.top), GROUND_Y, false);
@@ -468,7 +553,8 @@ export class Bees {
       const [x, y] = this.pos(i, camX);
       const sx = Math.round(x - cx), sy = Math.round(y);
       if (sx < -10 || sx > W + 10 || sy < -10 || sy > 190) continue;
-      drawBee(c, sx, sy, t + i * 0.03);
+      if (this.theme === 'space') drawMeteor(c, sx, sy, t + i * 0.1);
+      else drawBee(c, sx, sy, t + i * 0.03);
     }
   }
 }
@@ -482,6 +568,11 @@ const ICE_CAVE = {
 const CITY_CAVE = {
   dirt: '#3a3f58', dirtDark: '#262a3d', dirtLight: '#ffd86b',
   grass: '#8a8fa3', grassDark: '#5c6178', grassLight: '#b4b9c9',
+};
+
+const SPACE_CAVE = {
+  dirt: '#4a3f63', dirtDark: '#33294a', dirtLight: '#5ff0ff', // светящиеся кристаллы
+  grass: '#9d8fc4', grassDark: '#6f6295', grassLight: '#d6ccff',
 };
 
 export class Cave {
@@ -517,7 +608,7 @@ export class Cave {
   }
   draw(c, cx, t, W) {
     // зимой — ледяная пещера в снегу, в городе — бетонная
-    const P = this.theme === 'winter' ? ICE_CAVE : this.theme === 'city' ? CITY_CAVE : PAL;
+    const P = { winter: ICE_CAVE, city: CITY_CAVE, space: SPACE_CAVE }[this.theme] || PAL;
     let wx = Math.max(this.x, cx);
     if (wx & 1) wx--;
     const end = Math.min(this.x + this.len, cx + W + 2);

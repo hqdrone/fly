@@ -7,8 +7,8 @@
 //   play      — полёт
 //   dead      — одиночная игра: упали, скоро покажем «Ещё раз»
 //   spectate  — соревнование: выбыл (или подключился посреди забега), смотрим остальных
-import { VIEW, BIRD_X, BIRD_R, SIM_STEP, DIFFICULTY, SEND_RATE, REMOTE_DELAY, GROUND_Y, PHYSICS, LIVES, BONUS } from './config.js';
-import { distAt } from './world.js';
+import { VIEW, BIRD_X, BIRD_R, SIM_STEP, DIFFICULTY, SEND_RATE, REMOTE_DELAY, GROUND_Y, PHYSICS, LIVES, BONUS, WORLD } from './config.js';
+import { distAt, worldAt } from './world.js';
 import { Track } from './track.js';
 import { Bird } from './bird.js';
 import { WorldTour } from './background.js';
@@ -111,6 +111,7 @@ export class Game {
     this.sentLives = this.lives;
     this.shield = false; // щит: следующий удар не отнимает сердечко
     this.bonus = Object.fromEntries(TIMED.map((k) => [k, 0])); // сколько секунд осталось
+    this.worldIdx = 0; // на каком участке трассы птичка (для надписи «ЛЕС!» и гравитации)
     this.pranked = Object.fromEntries(PRANKS.map((k) => [k, 0])); // пакости, присланные соперниками
   }
 
@@ -352,7 +353,13 @@ export class Game {
     let ay = 0;
     for (const o of tr.obstacles) if (o.force) ay += o.force(bx, b.y, this.t);
     if (this.pranked.wind > 0) ay += BONUS.windForce;
-    if (b.step(dt, this.held, ay)) {
+    const wi = Math.floor(bx / WORLD.every);
+    const wname = worldAt(wi);
+    if (wi !== this.worldIdx) {
+      this.worldIdx = wi;
+      this.bigText(WORLD.title[wname] || '', '#ffffff', 22, 1.4);
+    }
+    if (b.step(dt, this.held, ay, WORLD.physics[wname])) {
       // земля: подбрасывает вверх и отнимает сердечко (если птичка не мигает)
       b.y = GROUND_Y - BIRD_R - 1;
       b.vy = -PHYSICS.maxUp;
